@@ -1,0 +1,9 @@
+{
+  "adults": 2,
+  "children": [],
+  "works_from_home": "never",
+  "cooking": "daily",
+  "hosts_overnight": "rarely",
+  "step_free_required": true,
+  "aging_in_place": true
+}

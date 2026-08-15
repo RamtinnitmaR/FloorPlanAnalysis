@@ -1,0 +1,34 @@
+{
+  "image": "../fixtures/example-plan.jpg",
+  "rooms": [
+    {"type": "bedroom",  "label": "MASTER SUITE", "dimension_text": "13'-0\" X 14'-0\""},
+    {"type": "bedroom",  "label": "BEDROOM 2",    "dimension_text": "11'-0\" X 11'-6\""},
+    {"type": "bedroom",  "label": "BEDROOM 3",    "dimension_text": "10'-6\" X 11'-0\""},
+    {"type": "bathroom", "label": "BATH",         "dimension_text": "8'-0\" X 6'-0\""},
+    {"type": "bathroom", "label": "BATH 2",       "dimension_text": "9'-0\" X 6'-0\""},
+    {"type": "kitchen",  "label": "KITCHEN",      "dimension_text": "14'-0\" X 12'-0\""},
+    {"type": "dining",   "label": "DINING",       "dimension_text": "12'-0\" X 11'-0\""},
+    {"type": "living",   "label": "LIVING",       "dimension_text": "18'-0\" X 15'-0\""},
+    {"type": "foyer",    "label": "FOYER",        "dimension_text": "8'-0\" X 6'-0\""},
+    {"type": "hall",     "label": "HALL",         "dimension_text": null},
+    {"type": "garage",   "label": "GARAGE",       "dimension_text": "20'-0\" X 20'-0\""},
+    {"type": "laundry",  "label": "LAUNDRY",      "dimension_text": "7'-0\" X 6'-0\""},
+    {"type": "closet",   "label": "CLOSET",       "dimension_text": null},
+    {"type": "office",   "label": "STUDY",        "dimension_text": "11'-0\" X 10'-0\""}
+  ],
+  "adjacencies": [
+    ["FOYER", "LIVING"],
+    ["LIVING", "DINING"],
+    ["DINING", "KITCHEN"],
+    ["LIVING", "HALL"],
+    ["HALL", "BEDROOM 2"],
+    ["HALL", "BEDROOM 3"],
+    ["HALL", "BATH 2"],
+    ["FOYER", "MASTER SUITE"],
+    ["MASTER SUITE", "BATH"],
+    ["MASTER SUITE", "CLOSET"],
+    ["KITCHEN", "LAUNDRY"],
+    ["LAUNDRY", "GARAGE"],
+    ["FOYER", "STUDY"]
+  ]
+}

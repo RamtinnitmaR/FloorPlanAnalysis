@@ -1,0 +1,90 @@
+"""Narrative generation. The model gets JSON and only JSON.
+
+The image is not passed here, and there is no parameter through which it could
+be — that is the enforcement of section 5 rule 1. A model that cannot see the
+drawing cannot describe something that is not in the extracted data.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from .extract import prompts
+from .extract.client import ExtractionClient
+from .schemas import CategoryScore, Derived, HouseholdFit, OverallScore, PlanInfo
+from .validate import ValidationResult, validate
+
+MAX_ATTEMPTS = 2
+
+
+def build_payload(
+    *,
+    plan: PlanInfo,
+    derived: Derived,
+    categories: list[CategoryScore],
+    overall: OverallScore,
+    household_fit: HouseholdFit | None,
+    null_findings: list[str],
+    ingest_warnings: list[str],
+) -> dict[str, Any]:
+    """Exactly what the narrative model is allowed to know."""
+    return {
+        "plan": plan.model_dump(),
+        "derived": derived.model_dump(),
+        "scores": {
+            "categories": [c.model_dump() for c in categories],
+            "overall": overall.model_dump(),
+        },
+        "household_fit": household_fit.model_dump() if household_fit else None,
+        "null_findings": null_findings,
+        "ingest_warnings": ingest_warnings,
+    }
+
+
+def _instruction(payload: dict[str, Any], retry_note: str | None) -> str:
+    text = (
+        "Write the findings section from this analysis payload.\n\n"
+        f"```json\n{json.dumps(payload, indent=2, sort_keys=True, default=str)}\n```"
+    )
+    if retry_note:
+        text += (
+            "\n\nYour previous attempt was rejected by the validator:\n"
+            f"{retry_note}\n"
+            "Every number you write has to appear in the payload above. Rewrite "
+            "without the unsupported figures — drop the claim rather than "
+            "rounding it to something that looks close."
+        )
+    return text
+
+
+def generate(
+    client: ExtractionClient,
+    payload: dict[str, Any],
+    null_findings: list[str] | None = None,
+) -> tuple[str, ValidationResult]:
+    """Generate, validate, and regenerate once if numbers failed provenance.
+
+    After the retry, offending sentences are dropped rather than shipped. A
+    report that is one sentence short beats a report with an invented dimension
+    in it.
+    """
+    retry_note: str | None = None
+    result: ValidationResult | None = None
+
+    for attempt in range(MAX_ATTEMPTS):
+        raw = client.call_text(
+            name=f"narrative::attempt_{attempt + 1}",
+            system=prompts.NARRATIVE,
+            content=[{"type": "text", "text": _instruction(payload, retry_note)}],
+        )
+        result = validate(raw, payload, null_findings)
+        if result.ok:
+            return result.text, result
+        retry_note = "\n".join(
+            f"- {item['sentence']} (unsupported: {', '.join(item['numbers'])})"
+            for item in result.rejected_sentences
+        )
+
+    assert result is not None
+    return result.text, result

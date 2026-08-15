@@ -1,0 +1,886 @@
+# Floor Plan Analysis
+
+Takes one JPEG of a single floor level and produces a structured, scored,
+narrated report. Implements `floorplan-analysis-spec.md`.
+
+The shape of the thing: four narrow vision calls extract what is drawn, then
+everything else — dimensions, adjacency, derived fields, five category scores,
+household fit — is computed deterministically in code. A final call writes the
+narrative from the extracted JSON alone, and a validator rejects any sentence
+containing a number that is not in that JSON.
+
+## Install
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+export GEMINI_API_KEY=...           # free key: https://aistudio.google.com/apikey
+```
+
+One key is enough. Every model default is a free-tier Gemini model —
+`gemini-3.6-flash` for the vision passes and the narrative, and
+`FPA_PREFLIGHT_MODEL=gemini-3.5-flash-lite` if you want screening to cost less of
+the daily quota. Pro variants work but are paid.
+
+The free tier is rate-limited per minute and per day, which matters here because
+a plan with a dozen rooms is a dozen crop calls on top of the four full-page
+ones. Rate-limited requests are retried with backoff rather than failing the
+run; `FPA_REFINE_WORKERS` (default 2) controls how wide the crop pass fans out.
+Note also that free-tier content may be used to improve Google's products —
+worth knowing before running client drawings through it.
+
+## Providers
+
+A day's free quota does not go far against four vision passes plus a crop per
+room, so more than one key can be set and the pipeline will chain them:
+
+```sh
+export GEMINI_API_KEY=...           # https://aistudio.google.com/apikey
+export OPENROUTER_API_KEY=...       # https://openrouter.ai/keys
+export GROQ_API_KEY=...             # https://console.groq.com/keys
+
+fpa providers                       # chain, keys, and the model each role resolves to
+```
+
+Every pass walks the chain in order and moves to the next key when one is out of
+quota, refuses, or times out, so a single run can span providers. Order defaults
+to whichever keys are set, Gemini first; `FPA_PROVIDERS=groq,gemini` fixes it
+explicitly, and `--provider groq` (or `FPA_PROVIDER`) pins one for the whole run.
+Pin it for anything comparative — `fpa eval` measures score stability, and a
+sigma taken across two different vendors is measuring the wrong thing.
+
+| Env var | What it does |
+|---|---|
+| `FPA_PROVIDERS` | comma-separated chain, tried in order |
+| `FPA_PROVIDER` | pin every call to one provider (same as `--provider`) |
+| `FPA_<PROVIDER>_<ROLE>_MODEL` | override one model, e.g. `FPA_GROQ_EXTRACTION_MODEL` |
+| `FPA_GROQ_REASONING_EFFORT` | `none` (default) or `default`; see below |
+
+Roles are `extraction`, `preflight`, and `narrative`; a pass names a role, and
+the serving provider decides which of its models answers it.
+
+**Groq's Qwen model has thinking turned off by default.** Left uncontrolled,
+its own reasoning can spend the whole of Groq's tight `max_tokens` ceiling
+before it ever writes the JSON answer — that is what truncated a topology pass
+against a real key during testing. `FPA_GROQ_REASONING_EFFORT=default` restores
+it, worth trying only with a bigger budget than the free tier's (Groq's Dev
+Tier, or a smaller/simpler plan).
+
+**Free model ids churn.** The registry defaults in `extract/providers.py` are a
+starting point, not a promise — `fpa providers` prints what is actually
+resolving, and any of them can be replaced with an env var. Two things a
+substitute has to have for the extraction passes: vision, and a daily quota you
+have not already spent.
+
+**Only Gemini enforces the schema.** Its structured outputs are checked
+server-side; everywhere else the schema is a strong request. So the OpenAI-
+compatible backend negotiates downwards per model — strict `json_schema`, then
+`json_object`, then the schema written into the system prompt — remembers what
+worked, parses tolerantly (fences and "here is the JSON you asked for" are
+normal), and allows exactly one repair round trip before calling the pass
+failed. Expect worse dimension and label accuracy off Gemini; `fpa eval` is
+there to tell you how much worse, and the cost table names the provider that
+served each pass.
+
+## Use
+
+```sh
+fpa analyze plan.jpg                                    # full pipeline
+fpa analyze plan.jpg --profile profiles/example.json    # with household fit
+fpa analyze plan.jpg --format json --out report.json
+fpa analyze plan.jpg --no-cache                         # force fresh model calls
+fpa analyze plan.jpg --provider groq                    # pin one provider (default: chain them)
+fpa providers                                           # which keys are set, and what they resolve to
+
+fpa rescore <sha>  --profile profiles/accessible.json   # re-score from cache, no vision calls
+fpa parse-dim "12'-4\" X 13'-0\""                       # debug the normalizer
+fpa eval --corpus eval/labels --runs 3                  # metrics + score stability
+```
+
+`rescore` is the loop for tuning scoring rules: it replays everything downstream
+of extraction from the cache, so it costs one cheap narrative call instead of
+four vision calls — or nothing at all with `--no-narrative`.
+
+---
+
+# The data pipeline
+
+```
+ingest ──► preflight ──► pass A ──► crop refinement ──► pass B ──► pass C
+  │        (is this a    (inventory)  (re-read each      (topology) (envelope,
+  │         floor plan?)              room at 2x)                    fixtures)
+  │                                        │
+  │                                        ▼
+  └──► sha256 cache ◄────────────── normalizer ──► derived fields ──► scoring
+                                    (pure code)     (pure code)       (pure code)
+                                                                          │
+                                              narrative ◄─── JSON only ───┘
+                                                  │
+                                                  ▼
+                                          numeric validator
+```
+
+Everything left of the normalizer is a model reading a picture. Everything from
+the normalizer rightwards is arithmetic on what those readings said, with one
+exception — the narrative, which is a model reading that arithmetic and never
+the picture.
+
+## Stage by stage
+
+| Stage | Code | In → out | Cached as | Failure |
+|---|---|---|---|---|
+| ingest | `ingest.ingest()` | image path → sha256, `ImageMeta`, findings, resized working copy | `image.json`, `ingest_findings.json` | `IngestRejection`, exit 2 |
+| report lookup | `pipeline.analyze` | sha + profile key → `Report` | `report.json` / `report.<12-hex>.json` | — |
+| preflight | `passes.run_preflight` | working image → `Preflight` | `preflight.json` | `PreflightRejection`, exit 2 |
+| pass A | `passes.run_pass_a` | working image → `PassA` (plan header, spaces, bbox each) | `pass_a.json` | pass error aborts the run |
+| crop refinement | `passes.refine_spaces` | one 2x crop per space → `SpaceRefinement` | folded into `pass_a.json` | a failed crop is swallowed |
+| pass B | `passes.run_pass_b` | image + A's id list as text → `PassB` (topology) | `pass_b.json` | pass error aborts the run |
+| pass C | `passes.run_pass_c` | image + A's id list as text → `PassC` (envelope, fixtures) | `pass_c.json` | pass error aborts the run |
+| normalize | `normalize.DimensionLog` | `dimension_text` → `Dimension` | — | never: failure → `source: "absent"`, logged |
+| derive | `derive.build` | A + B + C → `PlanContext` (`Derived` + `SpaceGraph`) | — | never: unknowns → `null` + a reason |
+| score | `scoring/` | `Derived` → `CategoryScore[]`, `OverallScore`, `HouseholdFit` | — | never: gated → `null` |
+| narrative | `narrative.generate` | payload JSON only → prose | — | one regeneration, then sentences dropped |
+| assemble | `report.assemble` | all of the above → `Report` | `report[.<12-hex>].json` | — |
+
+| Module | Job |
+|---|---|
+| `ingest.py` | sha256, precondition checks, resize to the vision ceiling, room crops |
+| `extract/` | the four vision passes; `client.py` owns structured outputs, rate-limit retry, failover, and usage capture |
+| `extract/providers.py` | the provider registry, chain resolution, and tolerant JSON parsing |
+| `extract/backends.py` | the two wire formats: Google's Interactions API, and `/chat/completions` |
+| `normalize.py` | `parse_dimension()` — printed strings to millimetres and area |
+| `graph.py` | circulation graph: distance, split-plan detection, pass-through rooms |
+| `derive.py` | the section 2 derived fields |
+| `scoring/` | signals, coverage gate, five categories, overall band, household fit |
+| `narrative.py` + `validate.py` | prose generation and the numeric-provenance gate |
+| `evalharness.py` | section 6 metrics; `eval/labels/` holds the corpus |
+
+## Ingest preconditions
+
+Checked against the **original** pixel dimensions, before any model call. A
+900px scan rejected here costs nothing; the same scan discovered after four
+vision passes costs real money.
+
+| Check | Threshold | Result |
+|---|---|---|
+| Long edge | `< 1200 px` | **reject** `resolution_too_low` |
+| Long edge | `1200 – 1999 px` | warn `resolution_marginal` |
+| Aspect ratio (long ÷ short) | `> 4.0 : 1` | warn `aspect_ratio_extreme` |
+| Decodable by Pillow | no | **reject** `unreadable_image` |
+
+A reject raises; a warning is carried into the report and repeated as a
+`null_findings` line. Thresholds live in `config.py`, not at the call site.
+
+The working copy is then capped at **2576 px** on the long edge (LANCZOS,
+downscale only — upscaling adds no information). That ceiling is a token and
+legibility trade, not an API limit: Gemini tiles an image into 768×768 patches
+at 258 tokens each, and a full-page read plus a dozen crops has to stay inside a
+free-tier daily budget.
+
+## The four vision passes
+
+Three passes is the spec's design — asking for inventory, topology and envelope
+in one call drops accuracy sharply. The fourth is the pre-flight screen.
+
+**Pre-flight** answers the spec's "detected text regions: 0" check. Local CV
+text detection is unreliable on line art, so a cheap model call does it instead.
+It rejects when `is_labelled_floor_plan` is false, **or** when
+`visible_text_regions == "none"`.
+
+**Pass A** transcribes the sheet header (level, unit system, printed overall
+dimensions, stated total area, north arrow, label legibility) and one row per
+space: id, verbatim label, type, dimension text, ceiling note, confidence, and a
+bounding box. Transcription, never computation — a partially illegible dimension
+comes back `null` rather than as a guess.
+
+**Crop refinement** re-reads every space from its own bbox at 2x
+(`CROP_SCALE 2.0`, padded by `CROP_PAD_FRACTION 0.02` so a tight box still
+carries surrounding context), capped at the same 2576 px ceiling. Boxes that are
+degenerate or resolve to under 8 px are skipped, and a crop call that throws is
+swallowed — one bad room must not discard the other twelve. The re-read replaces
+the full-page reading (label, dimension text, ceiling note, confidence together)
+**only when it comes back strictly more confident**. Boxes are normalised 0–1,
+so no scale correction is needed at any image size.
+
+**Pass B** records topology: openings between spaces, exterior entries and their
+role, stairs, level changes. **Pass C** records the envelope: exterior walls per
+space, openings to the outside, fixtures. Both are handed Pass A's id list as
+text, because they have to talk about the same spaces A named. The calls stay
+separate and each schema stays narrow; only the id vocabulary is shared.
+
+## Cache and reproducibility
+
+The key is `sha256` of the **file bytes**. Artifacts land in
+`.fpa-cache/<sha>/` (override with `--cache-dir` or `FPA_CACHE_DIR`):
+
+```
+.fpa-cache/<sha>/
+  image.json            ingest_findings.json
+  preflight.json        pass_a.json  pass_b.json  pass_c.json
+  report.json           report.<12-hex>.json     # one per household profile
+```
+
+Things this buys, and things to know about it:
+
+- Each pass is written as it completes, so a failure in pass C does not discard
+  the inventory and topology you already paid for.
+- The report lookup happens **before** the API client is constructed, so a cache
+  hit costs no credentials at all.
+- Reports are keyed by profile too — `report.<first 12 hex of sha256 of the
+  sorted profile JSON>` — so changing the profile cannot return a stale fit.
+- A cached extraction skips pre-flight along with everything else; the gate is
+  a cost control, not a per-run assertion.
+- A truncated or schema-stale artifact reads as a **miss**, not a crash.
+- `rescore <sha>` re-enters the pipeline at the normalizer using cached
+  `pass_a/b/c` + `image`, accepts a sha prefix, and needs no key at all with
+  `--no-narrative`.
+
+---
+
+# Concepts
+
+The vocabulary the rest of this document uses. All of it is closed — an
+off-spec value fails at parse time rather than flowing into scoring and
+producing a plausible-looking wrong number (`schemas.py`).
+
+**Space and id.** Pass A owns the id vocabulary. Openings from Pass B that name
+an id A never issued are dropped rather than inventing a node, as are
+self-loops.
+
+**Type** — one of 18: `bedroom bathroom kitchen dining living closet pantry
+laundry foyer hall stair garage porch terrace utility office unlabelled other`.
+A room with no printed label is `unlabelled` with `label_verbatim: null`.
+
+**Zone** — the grouping most signals reason about:
+
+| Zone | Types |
+|---|---|
+| private | bedroom, bathroom, closet |
+| social | living, dining, kitchen |
+| service | laundry, garage, utility, pantry |
+| circulation | foyer, hall, stair |
+
+`office`, `porch`, `terrace`, `unlabelled` and `other` deliberately have **no**
+zone — they come out as `zone: null` and are invisible to zone-based signals.
+
+**Habitable** — `bedroom, kitchen, dining, living, office`. This set is the
+denominator of both daylight ratios.
+
+**Opening kinds** — `swing_door sliding_door pocket_door cased_opening
+open_boundary exterior_door`. Two subsets matter:
+
+- *traversable* (all six) build the circulation graph;
+- *doored* (`swing_door`, `sliding_door`, `pocket_door`, `exterior_door`) are
+  what counts as "a door" for privacy signals and for a space's `has_door`.
+
+`open_boundary` means two zones flow together with no drawn wall — that is what
+makes a kitchen/dining/living zone read as one space. It connects the graph but
+is never a door.
+
+**Circulation graph** — undirected, unweighted, one hop per opening, built over
+Pass A's ids. Every query returns `None` rather than a number when the answer is
+genuinely unknown: a disconnected pair is not distance zero.
+
+**Master / primary bedroom** — a label containing "master", "primary" or
+"principal" wins; failing that, the largest bedroom by *printed* area; failing
+that, `None`. Every privacy signal keys off this, so guessing here would
+propagate widely — a `None` sends three of the six privacy signals unresolved.
+
+**Split plan** — `passes_through_social(a, b)`: delete every social space from
+the graph and ask whether a route survives. If none does, every route must have
+crossed one. Returns `None` when the two were never connected at all, which is
+unknown rather than split.
+
+**Pass-through room** — a non-circulation space in the interior of the shortest
+path between two others. These are the rooms you walk *through* to get
+somewhere else, which is what makes a bedroom feel like a corridor.
+
+**Dead-end corridor** — a circulation space with exactly one non-circulation
+neighbour, where that neighbour has degree 1: a corridor whose whole job is
+reaching one room.
+
+**Open social zone** — a connected component of social spaces joined *only* by
+`open_boundary` edges, of size ≥ 2.
+
+**Convertible room** — has a door **and** ≥ 1 exterior opening **and** a printed
+area ≥ **7.0 m²** (75 sq ft) **and** is not currently a bedroom.
+
+**`source: "printed" | "absent"`** — the only two dimension provenances.
+"absent" covers both "nothing was printed" and "something was printed but could
+not be parsed"; only the second is recorded as a parse failure.
+
+**Resolved vs. false.** A signal that answers "no" is *resolved* and counts
+toward coverage. A signal whose inputs were never extracted is *unresolved*,
+contributes no delta, and counts against coverage. Conflating the two is exactly
+what the coverage gate exists to prevent.
+
+**Null is a finding.** Every gap — no north arrow, no printed total area, an
+unlabelled room, an undimensioned bathroom, a gated-out category — becomes an
+explicit line in `null_findings`, not a silent omission.
+
+---
+
+# Rates and how they are calculated
+
+All of these are computed in `derive.py`, in code, from the three passes. They
+are the actual scoring inputs.
+
+One rule applies to every one of them: the ratio is `round(numerator /
+denominator, 3)`, and it is **`null` — never `0.0` — when the denominator is
+empty**. Each null also records a human-readable reason in
+`derived.null_reasons`, which the coverage gate and the report both read.
+
+| Rate | Numerator | Denominator |
+|---|---|---|
+| `daylit_ratio` | habitable spaces with `exterior_opening_count > 0` | habitable spaces |
+| `dual_aspect_ratio` | habitable spaces with openings on ≥ 2 distinct walls | habitable spaces |
+| `dimension_coverage` | spaces with `source == "printed"` | all spaces |
+| `storage_per_bedroom` | closets + spaces with a `wardrobe` fixture + pantries | bedrooms |
+| `circulation_ratio` | spaces whose zone is `circulation` | all spaces |
+| `bedroom_area_spread` | largest printed bedroom area | smallest printed bedroom area |
+| bathrooms per bedroom | bathroom count | bedroom count *(computed inside the adaptability signal)* |
+
+Three things worth being explicit about:
+
+- **`circulation_ratio` counts spaces, not floor area.** A raster plan gives no
+  reliable area for a corridor, and most corridors carry no printed dimension at
+  all. The spec's "circulation spaces ÷ total spaces" is read literally.
+- **`exterior_opening_count` sums the `count` field** across a space's openings,
+  while dual-aspect counts *distinct walls*. Three windows on one wall is a
+  daylit room but not a dual-aspect one.
+- **Areas come from the rounded millimetres.** `3759 × 3962 → 14.89 m²`, not
+  14.90 from full precision — which is what the spec's own worked example says.
+
+## The dimension normalizer
+
+`parse_dimension()` turns a printed string into millimetres and area. No model
+is involved, and a golden test pins the format table.
+
+```sh
+fpa parse-dim "12'-4\" X 13'-0\"" "3.75 x 4.0 m" "3750 × 4000" "TBD"
+```
+
+```
+'12\'-4" X 13\'-0"'   -> width_mm=3759 length_mm=3962 area_sqm=14.89 source=printed
+'3.75 x 4.0 m'        -> width_mm=3750 length_mm=4000 area_sqm=15.0  source=printed
+'3750 × 4000'         -> width_mm=3750 length_mm=4000 area_sqm=15.0  source=printed
+'TBD'                 -> absent  (unrecognised dimension format 'TBD')
+```
+
+What it handles:
+
+- Feet and inches in the forms `12'-4"`, `12' 4"`, `12'`, `18"`, `12.33'`;
+  metric as `3.75 x 4.0 m`, `3750 × 4000`, and the tokens
+  `mm cm m ft in metres meters millimetres millimeters feet inches`.
+- Typographic noise: primes and curly quotes, `× ✕ ✖`, en/em dashes and minus,
+  non-breaking spaces, parentheticals, and the hedges
+  `approx / about / circa / ca. / ~ / ±`.
+- A unit written once at the end applies to both components — `3.75 x 4.0 m` is
+  two metric numbers, not one.
+- A **bare unitless number is read as millimetres only at ≥ 100**. Below that no
+  real room is being described, so guessing would be worse than admitting we do
+  not know.
+- **A single component is real data with no area**: `12' 4"` returns
+  `width_mm=3759`, `length_mm=null`, `area_sqm=null`, `source="printed"`. Only a
+  string with an `x` separator yields two dimensions.
+- More than two components, a zero or negative value, or anything unrecognised →
+  `source: "absent"`, all values `null`, and a line in
+  `meta.dimension_parse_failures`. That accumulated list is the OCR quality
+  metric; a `dimension_text` of `null` is a genuine absence and is *not* logged
+  as a failure.
+
+---
+
+# Scoring: thresholds and categories
+
+Each of the five categories starts at a **base of 65**, applies signed deltas
+from its signals, and is **clamped to 30–95** — never 0 or 100, because a raster
+plan is not evidence for either extreme. The result is rounded to one decimal.
+
+## The coverage gate runs first
+
+For each category: `coverage = resolved signals ÷ total signals`. If coverage is
+**below 0.60**, the category returns
+
+```json
+{ "score": null, "status": "insufficient_data", "coverage": 0.5, "capped_at": null }
+```
+
+with every signal still listed so you can see which ones were missing. A partial
+report that admits its gaps beats a complete one that invents them.
+
+Because the denominator is a fact about the code rather than a comment, the gate
+is concrete:
+
+| Category | Signals | Minimum resolved to score |
+|---|---|---|
+| natural_light | 6 | 4 |
+| space_efficiency | 6 | 4 |
+| privacy | 6 | 4 |
+| layout_flow | 7 | 5 |
+| adaptability | 5 | 3 |
+
+## Natural light
+
+| Signal | Condition | Δ |
+|---|---|---|
+| `daylit_ratio` | ≥ 0.9 | **+12** |
+| | 0.7 – 0.89 | **+5** |
+| | 0.5 – 0.69 | 0 |
+| | < 0.5 | **−15** |
+| `dual_aspect_ratio` | ≥ 0.4 | **+8** |
+| `windowless_bathrooms` | each bathroom with no exterior opening | **−4**, floored at **−8** |
+| `windowless_kitchen` | any kitchen with no exterior opening | **−10** |
+| `open_social_zone_two_walls` | the open social zone draws light from ≥ 2 walls | **+6** |
+| `bedrooms_without_exterior_opening` | each such bedroom | **−8** *(no floor)* |
+
+The three room-count signals resolve to `0` when the level simply has no
+bathroom / kitchen / bedroom, and go **unresolved** when the rooms exist but
+Pass C returned no envelope data for any of them.
+
+## Space efficiency
+
+| Signal | Condition | Δ |
+|---|---|---|
+| `circulation_ratio` | ≤ 0.15 | **+8** |
+| | 0.16 – 0.29 | 0 |
+| | ≥ 0.30 | **−10** |
+| `smallest_bedroom_area` | ≥ 11 m² (120 sq ft) | **+6** |
+| | 8.5 – 10.99 m² | 0 |
+| | < 8.5 m² (92 sq ft) | **−10** |
+| `bedroom_area_spread` | largest ÷ smallest > 1.5 | **−6** |
+| `storage_per_bedroom` | ≥ 1.0 | **+8** |
+| | 0.5 – 0.99 | 0 |
+| | < 0.5 | **−8** |
+| `dead_end_corridors` | each corridor serving one room | **−5** |
+| `dimension_coverage` | < 0.5 | Δ 0, **caps the score at 75** |
+
+The cap is applied *after* the clamp and surfaces as `capped_at: 75.0`. When a
+score shows a cap, it is not base + deltas.
+
+## Privacy
+
+| Signal | Condition | Δ |
+|---|---|---|
+| `split_plan` | every route from master to every other bedroom crosses a social space | **+15** |
+| `master_to_nearest_bedroom_distance` | ≥ 3 hops | **+8** |
+| | = 2 hops | 0 |
+| | = 1 hop | **−10** |
+| `bathroom_door_onto_social` | each bathroom **door** onto living/dining | **−8** |
+| `bedroom_door_onto_social` | each bedroom **door** onto living/dining | **−6** |
+| `entry_sightline_to_private` | front entry has an unclosable opening onto a private space | **−8** |
+| `master_ensuite` | a bathroom opens off the master alone | **+6** |
+
+Every privacy finding carries the caveat that **acoustic privacy is not
+assessable from a drawing** — performance depends on door and wall
+construction, and none of that is drawn.
+
+## Layout flow
+
+| Signal | Condition | Δ |
+|---|---|---|
+| `kitchen_to_dining` | joined by `open_boundary` or `cased_opening` | **+10** |
+| | otherwise, distance ≥ 3 | **−10** |
+| | otherwise | 0 |
+| `entry_buffered` | the front entry space is circulation (foyer/hall) | **+8** |
+| `entry_opens_into_living` | the front entry space is the living room | **−10** |
+| `service_entry_to_kitchen` | garage or service entry ≤ 2 hops from a kitchen | **+8** |
+| `shared_bathroom_reachable` | some bathroom is reachable without crossing a bedroom | **+6** |
+| | no bathroom is | **−12** |
+| `bedroom_pass_through_rooms` | each bedroom reached through another room | **−6** |
+| `laundry_placement` | laundry beside the bedrooms or the service entry | **+4** |
+
+## Adaptability
+
+| Signal | Condition | Δ |
+|---|---|---|
+| `convertible_rooms` | ≥ 2 | **+12** |
+| | = 1 | **+5** |
+| | = 0 | **−12** |
+| `bathrooms_per_bedroom` | ≥ 0.75 | **+6** |
+| | 0.35 – 0.74 | 0 |
+| | ≤ 0.34 | **−8** |
+| `open_social_zone` | ≥ 2 social spaces joined by `open_boundary` | **+6** |
+| `covered_outdoor_space` | a porch or terrace ≥ 12 m² | **+6** |
+| `bedroom_count` | ≥ 3 | **+5** |
+
+## Overall livability
+
+The **unweighted mean of the categories that actually scored**. Gated-out
+categories are excluded from the mean, not counted as zero — treating "we could
+not tell" as "bad" is exactly the invention the gate exists to prevent. When all
+five are gated, `overall.score` is `null`. `categories_used` names the ones that
+fed the mean.
+
+| Range | Band |
+|---|---|
+| ≥ 82 | Strong |
+| 68 – 81 | Solid |
+| 55 – 67 | Mixed |
+| < 55 | Compromised |
+
+## Reading a score backwards
+
+The `signals` array is the audit trail: `65 + Σ (resolved deltas)`, clamped to
+30–95, then capped, reproduces the category score. A real example from a plan
+with no envelope data on its bedrooms:
+
+```
+natural_light   65 − 15 − 8 − 10 − 24  =  8  →  clamped to 30.0
+                     │    │    │    └── 3 bedrooms without an exterior opening
+                     │    │    └─────── windowless kitchen
+                     │    └──────────── 4 windowless bathrooms, floored at −8
+                     └───────────────── daylit_ratio 0.167
+```
+
+## Where the implementation had to decide
+
+These are judgement calls the spec did not settle, not spec text:
+
+- **`entry_sightline_to_private` is a proxy.** A drawing gives no true sightline,
+  so the signal fires when the front entry connects to a private-zone space
+  through an `open_boundary` or `cased_opening` — an opening with nothing that
+  closes.
+- **`master_ensuite` requires exclusivity.** The bathroom's *only* graph
+  neighbour must be the master; a bathroom reachable from both the master and a
+  hall is a shared bathroom.
+- **Pass-through rooms are measured from an anchor**, not between arbitrary
+  pairs: the front entry, else the first circulation space, else the first
+  social space.
+- **`convertible_rooms` goes unresolved rather than 0** when there is no
+  topology at all, or no printed areas at all. "No convertible rooms" is never
+  inferred from absence of evidence.
+- **`bathrooms_per_bedroom` is a count ratio**, unaffected by area, and it goes
+  unresolved when there are no bedrooms rather than dividing by zero.
+
+---
+
+# Household fit
+
+`--profile` re-scores the same five categories against a household, and adds
+sub-scores that only exist when the household asked for them.
+
+```json
+{
+  "adults": 2,
+  "children": [{ "age_band": "0-8" }],
+  "works_from_home": "sometimes | always | never",
+  "cooking": "daily | occasional | rare",
+  "hosts_overnight": "often | rarely | never",
+  "step_free_required": false,
+  "aging_in_place": false
+}
+```
+
+Two examples ship: `profiles/example.json` (couple, young child, cooks daily,
+hosts often) and `profiles/accessible.json` (step-free and aging in place).
+Defaults are `adults: 1`, no children, `never`, `occasional`, `never`, `false`,
+`false`.
+
+## Weights
+
+Four flags are derived from the profile: `children_present` (any child at all),
+`wfh_always` (`works_from_home == "always"`), `hosts_often`, and
+`step_free_required`.
+
+| Flag | Natural light | Space eff. | Privacy | Layout flow | Adaptability |
+|---|---|---|---|---|---|
+| default | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
+| children_present | 0.8 | 1.2 | 1.0 | 1.3 | 1.1 |
+| wfh_always | 1.3 | 1.0 | 1.4 | 0.9 | 1.2 |
+| hosts_often | 0.9 | 1.1 | 1.2 | 1.3 | 1.2 |
+| step_free_required | 0.8 | 1.0 | 0.8 | 1.5 | 1.0 |
+
+**Active flags multiply.** Children plus WFH-always gives natural light
+`0.8 × 1.3 = 1.04` and layout flow `1.3 × 0.9 = 1.17`. Results are rounded to 4
+decimals and reported verbatim in `household_fit.weights`.
+
+Note the asymmetry, because it surprises people: `cooking: "daily"`,
+`works_from_home: "sometimes"` and `aging_in_place` unlock a sub-score but
+change **no** weight. `adults`, and any `age_band` other than `0-8`, affect
+nothing except how many bedrooms guest capacity considers spare.
+
+## The fit score
+
+A weighted mean of the same five category scores, over the categories that
+scored. It introduces no new evidence, which is why it cannot legitimately land
+far from the general score:
+
+> if `|fit − overall| > 15`, the fit is **clamped** to exactly ±15 and
+> `rule_conflict` explains it, naming the heaviest-weighted category.
+
+The fit score is banded with the same table as overall livability.
+
+## Sub-scores
+
+Each is its own 0–100 rule set, surfaced only when its flag is on.
+
+| Sub-score | Shown when | Rules |
+|---|---|---|
+| `child_safety` | a child in band `0-8` | stairs present −20, level changes −10 each, an outdoor space at a level change −10, a child bedroom ≥ 4 hops from the master −8 |
+| `work_from_home` | `works_from_home ≠ never` | a convertible room with a door **and** a window +25, with a door but no window +10, no candidate −20; best candidate reachable only through an exterior door −15 |
+| `kitchen_and_daily_meals` | `cooking == "daily"` | kitchen ≥ 12 m² +10, island +8, pantry +10, open to dining +8, no exterior opening −12; no kitchen drawn at all scores **0** |
+| `guest_capacity` | `hosts_overnight == "often"` | a spare bedroom +20, a second bathroom +15, a spare bedroom in the opposite wing from the master +8 |
+| `step_free_access` | `step_free_required` **or** `aging_in_place` | any internal stair −25, all habitable spaces on one level +15, each stepped entry −10 |
+
+"Spare" bedrooms are those beyond the master plus one per child.
+
+**Each set is normalised against the range its own rules could reach on this
+plan**, rather than starting from a fixed base:
+`100 × (points − worst) ÷ (best − worst)`, clamped to 0–100, and 50.0 when that
+span is empty. This matters for the priority list: with a fixed base, a rule set
+whose bonuses cannot reach 100 always looks like a problem, and a plan with
+nothing wrong on that axis outranks a plan with a real fault somewhere else.
+
+Caveats are attached automatically and always survive to the report: door widths
+and turning clearances for step-free, acoustic performance for guest privacy,
+whether a level change is guarded, whether a second bathroom is a full bath,
+mechanical extraction for a windowless kitchen, power and data in a work space.
+
+## Priority ordering
+
+```
+priority = weight(category) × (100 − score) × severity
+```
+
+`severity` is **1.0** for a category and **1.25** for a sub-score — the
+household said that axis matters to them, so a profile-specific finding outranks
+a general one at an equal gap. Sub-scores are ranked under the category named in
+`SUBSCORE_CATEGORY` (child safety, kitchen and step-free under layout flow; work
+from home and guest capacity under adaptability). Gated categories are excluded.
+The top 3 are reported.
+
+The text of a priority is drawn from a sub-score's `concerns`, never its
+`findings`, so a priority line never reports good news; for a category it is the
+most negative resolved signal's note.
+
+---
+
+# Outputs
+
+## The report JSON
+
+`--format json` emits `Report.model_dump()` with `indent=2` and sorted keys.
+Top level:
+
+| Field | Type | Notes |
+|---|---|---|
+| `sha256` | str | the cache key: sha256 of the file bytes |
+| `image` | `ImageMeta` | see below |
+| `ingest_findings` | `IngestFinding[]` | warnings only; a reject never produces a report |
+| `plan` | `PlanInfo` | Pass A's sheet-level read, verbatim |
+| `derived` | `Derived` | every rate, id list and per-space row |
+| `categories` | `CategoryScore[]` | five entries, always all five |
+| `overall` | `OverallScore` | mean, band, which categories fed it |
+| `household_fit` | `HouseholdFit \| null` | `null` without `--profile` |
+| `null_findings` | `str[]` | what the drawing does not tell us |
+| `narrative` | `str \| null` | `null` under `--no-narrative` |
+| `narrative_validation` | `object \| null` | `null` under `--no-narrative` |
+| `meta` | `RunMeta` | cost, latency, parse failures, orientation |
+
+**`image`** — `sha256`, `original_width`, `original_height`, `working_width`,
+`working_height`, `long_edge_px`, `aspect_ratio`. Original and working differ
+whenever the image was downscaled to the 2576 px ceiling. `long_edge_px` and
+`aspect_ratio` describe the **original**, because that is what the preconditions
+judged.
+
+**`ingest_findings`** — `code`, `severity` (`"warn"` here by construction),
+`message`. Each is repeated as a `null_findings` line.
+
+**`plan`** — `level`, `unit_system`, `printed_overall_dimensions[]`,
+`stated_total_area: {text, value_sqm}`, `north_arrow_present`,
+`label_legibility`.
+
+**`derived`** — `spaces[]` plus the aggregates:
+
+- `spaces[]` (`SpaceDerived`): `id`, `label_verbatim`, `type`, `zone`,
+  `dimension {width_mm, length_mm, area_sqm, source}`, `exterior_walls[]`,
+  `exterior_opening_count`, `exterior_opening_walls[]`, `fixtures[]`,
+  `has_door`, `is_habitable`.
+- rates: `daylit_ratio`, `dual_aspect_ratio`, `dimension_coverage`,
+  `storage_per_bedroom`, `circulation_ratio`, `bedroom_area_spread` — each
+  `null` when its denominator was empty.
+- ids: `habitable_ids`, `bedroom_ids`, `bathroom_ids`, `convertible_room_ids`,
+  `open_social_group_ids`, `dead_end_corridor_ids`, `master_id`.
+- areas: `smallest_bedroom_sqm`, `largest_bedroom_sqm`.
+- `null_reasons`: a map from a null field's name to why it is null. This is the
+  field to read first when a score is missing.
+
+**`categories[]`** (`CategoryScore`): `category`, `score | null`, `status`
+(`"scored"` or `"insufficient_data"`), `coverage`, `capped_at | null`, and
+`signals[]`. Each `SignalResult` carries `name`, `value`, `resolved`, `delta`
+and `note`; `delta` is forced to `0.0` for anything unresolved, so summing the
+array is always safe.
+
+**`overall`** (`OverallScore`): `score | null`, `band | null`,
+`categories_used[]`.
+
+**`household_fit`** (`HouseholdFit`): `score`, `band`, `weights` (the five
+resolved multipliers), `sub_scores[]`, `priorities[]`, `rule_conflict | null`.
+
+- `SubScore`: `name`, `score`, `findings[]`, `concerns[]`, `caveats[]`. Note
+  that `findings` is the good news **followed by** the concerns, while
+  `concerns` is the negatives alone — the priority list reads `concerns`.
+- `PriorityFinding`: `rank`, `source` (a category or sub-score name),
+  `priority` (the raw product, for auditing the ordering), `text`.
+
+**`narrative_validation`** — `ok`, `rejected_sentences[{sentence, numbers}]`,
+`unverifiable_assertions[]`, `unaddressed_null_findings[]`,
+`allowed_number_count`.
+
+**`meta`** (`RunMeta`):
+
+- `passes[]` (`PassMeta`): `name`, `model`, `latency_s`, `input_tokens`,
+  `output_tokens`, `cache_read_tokens`, `thinking_tokens` — one row per model
+  call, including every `pass_a_refine::<space id>` and each narrative attempt.
+  `model` is what actually served the call, which is how you tell that a chained
+  run spanned two vendors.
+- `dimension_parse_failures[]` — `"<space id>: <reason>"`, the OCR quality
+  metric.
+- `total_latency_s`, and `orientation_assumption` — one sentence stating whether
+  a north arrow was found or the top of the sheet was assumed to be north.
+
+`meta.passes` records **this run's** calls, not the ones that produced the data:
+on a `rescore --no-narrative` it is empty, and on a cache hit the whole report
+comes back as it was written.
+
+## The text report
+
+`--format text` (the default) renders, in this order:
+
+1. `Overall livability: <score> (<band>)` — or a plain sentence when every
+   category was gated out.
+2. `Image: <long edge>px · sha <first 12>`
+3. **Categories** — score, coverage as a percentage, and `[capped at 75]` where
+   it applies. A gated category prints `—  insufficient data (coverage 50%)`.
+4. **Household fit** (only with `--profile`) — weighted score and band, a `⚠`
+   line if `rule_conflict` fired, then each sub-score with `·` findings and `!`
+   caveats, then the numbered priorities.
+5. **What the drawing does not tell us** — every `null_findings` line.
+6. **Findings** — the narrative.
+7. **Validator** — only the sentences that were dropped, with the unsupported
+   numbers named.
+8. **Cost and latency** — one row per pass, then a total. Omitted when no calls
+   were made this run.
+9. **Dimension parse failures**, if any.
+10. The orientation assumption, always last.
+
+## Things to know when reading a report
+
+**A `null` score is a refusal, not a bug.** Coverage fell below 0.60; the
+matching `null_findings` line names exactly which signals went unresolved, and
+`derived.null_reasons` says why.
+
+**`capped_at` means the number is not base + deltas.** Fewer than half the
+spaces carried a printed dimension, so space efficiency was held at 75 no matter
+what the deltas summed to.
+
+**Only one of the validator's three checks is enforced.** Sentences with
+unsupported numbers are regenerated once and then *dropped* from the prose.
+`unverifiable_assertions` (ventilation, insulation, acoustics, construction,
+legal status asserted rather than actioned) and `unaddressed_null_findings`
+(gaps the narrative never mentioned) are reported and left in — and the text
+renderer does not print them, so read them in the JSON. `ok: false` still ships
+a report; a report one sentence short beats one with an invented dimension.
+
+**The narrative never saw the image.** It is passed the payload and only the
+payload — enforced by the function signature, not by convention.
+
+**Two things make a rerun differ.** A cache *miss* (model calls are not
+deterministic), and a mid-run provider switch when a quota runs out. Pin
+`--provider` for anything comparative.
+
+**Exit codes**: `0` success · `2` ingest or pre-flight rejection, or no cached
+extraction for a `rescore` sha · `3` missing credentials or an unknown provider.
+
+---
+
+## Things worth knowing
+
+**The cache is what makes reproducibility true.** "Same bytes → same report" holds
+*through* the sha256 cache. Model calls are not deterministic, so a cache miss on
+the same image can produce a different report. That residual is what the eval
+harness measures as score stability (target σ < 2 points across 3 runs).
+
+**A chained run is not one model's opinion.** With several keys set, a plan can
+be inventoried by one vendor and have its topology read by another, because the
+chain advances mid-run when a quota runs out. The report is still coherent —
+everything downstream of extraction is deterministic code — but the residual the
+eval harness measures gets much larger, which is why `--provider` exists.
+
+**A null is a finding, not an omission.** Undimensioned rooms, missing north
+arrows, unlabelled spaces, and gated-out categories all appear as explicit report
+lines. The coverage gate returns `null` with a reason rather than a number when
+fewer than 60% of a category's signals resolved.
+
+**The narrative model never sees the image.** It is passed JSON and only JSON —
+enforced by the function signature, not by convention. Every number it writes is
+checked against the payload; unsupported sentences trigger one regeneration and
+are then dropped.
+
+**`max_output_tokens` is a combined thinking and output budget.** A high-effort
+pass on a busy plan spends most of `config.MAX_TOKENS` thinking, so a truncated
+pass raises a clear ceiling error rather than a JSON parse failure. The per-pass
+`think` column in the cost table is how you tell whether the budget is tight.
+
+**Orientation is an assumption unless a north arrow was found.** Walls are
+recorded relative to the image with the top taken as north, and every report
+states which of those two situations it is in.
+
+## Departures from the spec
+
+Places where the spec did not settle something, and what was done:
+
+1. **Pass A carries a `bbox` per space.** The spec's own tiling strategy ("crop
+   each detected room region at 2x") needs coordinates, and the published Pass A
+   schema has none. A refinement sub-pass re-reads each crop and overwrites the
+   full-page reading only when it comes back more confident.
+2. **Passes B and C receive Pass A's id list as text.** They have to refer to the
+   same spaces A named. The calls stay separate and each schema stays narrow;
+   only the id vocabulary is shared.
+3. **"Detected text regions: 0" is answered by a pre-flight model call.** Local
+   CV text detection is unreliable on line-art plans. The model is configurable
+   (`FPA_PREFLIGHT_MODEL=gemini-3.5-flash-lite` is the cheap setting).
+4. **A fit score diverging by more than 15 points is clamped and flagged.** The
+   spec says such a divergence is "a rule conflict, not an insight" but not what
+   to emit. Worth noting: with the spec's own weight table and the 30–95 clamp,
+   the worst achievable divergence is about 11.6 points, so this guard cannot
+   currently fire — `test_spec_weight_table_cannot_trip_the_divergence_guard`
+   pins that, and will fail if the weights are ever made more extreme.
+5. **Five space types have no zone.** The spec's zone map covers 13 of the 18
+   types; `office`, `porch`, `terrace`, `unlabelled` and `other` are left with
+   `zone: null` rather than being forced into a bucket. `office` is still
+   habitable, so it counts toward the daylight ratios.
+6. **Sub-scores are normalised against their own reachable range**, not scored
+   from a fixed base. A rule set whose bonuses cannot reach 100 would otherwise
+   always look like a problem and outrank a real fault elsewhere in the
+   priority list.
+7. **Three signals are proxies for things a drawing cannot show**: the entry
+   sightline (an opening with nothing that closes onto a private space), the
+   ensuite (a bathroom whose only neighbour is the master), and pass-through
+   rooms (measured from a single entry anchor).
+8. **`circulation_ratio` counts spaces, not floor area**, because corridors are
+   the spaces least likely to carry a printed dimension.
+9. **The middle bands are explicit.** The spec's tables name only the conditions
+   that move a score; each of those signals also has a resolved, Δ-0 middle case
+   here, so "we checked and it was unremarkable" is distinguishable from "we
+   could not check" in the coverage count.
+
+The eval harness lives at `floorplan_analysis/evalharness.py` rather than
+`eval/harness.py` so `fpa eval` works from any directory; `eval/` holds the label
+corpus.
+
+## Tests
+
+```sh
+.venv/bin/pytest
+```
+
+185 tests, all offline — no API key needed. Model calls go through a fake client
+returning fixture JSON, and the OpenAI-compatible backend through an httpx mock
+transport, so the request bodies under test are the ones that would go out. The
+suite covers the normalizer format table, graph queries, derived fields, all
+five scorers, the coverage gate, household fit, the validator, ingest
+thresholds, the full pipeline including cache behaviour, and — for the provider
+layer — chain resolution, failover, the JSON-mode negotiation, and the whole
+pipeline run end to end against a non-Gemini provider.

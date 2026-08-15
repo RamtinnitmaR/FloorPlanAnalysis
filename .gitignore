@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+
+# Test / tooling caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Project cache
+.fpa-cache/
+
+# Secrets
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# IDE (editor session state)
+.idea/claudeCodeEditorTabs.xml
