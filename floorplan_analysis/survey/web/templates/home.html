@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>برداشت پلان</h1>
+<p class="lede">
+  همین حالا که داخل خانه‌اید پرش کنید، نه بعداً از روی حافظه. هر جا نمی‌دانید
+  می‌توانید رد کنید؛ آخر کار می‌گوییم چه چیزی جا مانده و نبودش چه چیزی را از
+  دست می‌دهد.
+</p>
+
+<form method="post" action="/start">
+  <button type="submit">شروع بازدید تازه</button>
+</form>
+
+<h2>یا ادامه‌ی یک برداشت</h2>
+<p class="hint">محتوای فایل JSON برداشت را اینجا بچسبانید.</p>
+<form method="post" action="/start">
+  <input type="text" name="resume" placeholder='{"property_type": ...}'>
+  <button type="submit" class="ghost">ادامه بده</button>
+</form>
+{% endblock %}

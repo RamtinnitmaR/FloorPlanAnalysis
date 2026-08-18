@@ -1,0 +1,34 @@
+{
+  "property_type": "apartment",
+  "level": "main",
+  "listing_area_sqm": 150.0,
+  "north_known": true,
+  "step_length_m": 0.722,
+  "spaces": [
+    {
+      "id": "s01",
+      "type": "hall",
+      "label": null,
+      "width_m": 0.72,
+      "length_m": 2.17,
+      "area_sqm": null,
+      "provenance": "paced",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    }
+  ],
+  "connections": [],
+  "entries": [
+    {
+      "space_id": "s01",
+      "role": "front"
+    }
+  ],
+  "layout_hints": [],
+  "stairs": [],
+  "level_changes": [],
+  "notes": null
+}

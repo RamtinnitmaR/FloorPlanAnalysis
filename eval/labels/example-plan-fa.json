@@ -1,0 +1,33 @@
+{
+  "image": "../fixtures/example-plan-fa.jpg",
+  "rooms": [
+    {"type": "bedroom",   "label": "اتاق خواب مستر",  "dimension_text": "۳٫۸۰ در ۴٫۲۰"},
+    {"type": "bedroom",   "label": "اتاق خواب",       "dimension_text": "۳٫۲۰ در ۳٫۵۰"},
+    {"type": "bedroom",   "label": "اتاق خواب",       "dimension_text": "۳٫۰۰ در ۳٫۴۰"},
+    {"type": "bathroom",  "label": "حمام",            "dimension_text": "۲٫۲۰ در ۱٫۸۰"},
+    {"type": "toilet",    "label": "سرویس بهداشتی",   "dimension_text": "۱٫۵۰ در ۱٫۱۰"},
+    {"type": "kitchen",   "label": "آشپزخانه",        "dimension_text": "۳٫۶۰ در ۳٫۲۰"},
+    {"type": "dining",    "label": "ناهارخوری",       "dimension_text": "۳٫۰۰ در ۳٫۰۰"},
+    {"type": "reception", "label": "پذیرایی",         "dimension_text": "۲۸ متر مربع"},
+    {"type": "living",    "label": "هال",             "dimension_text": "۴٫۲۰ در ۳٫۸۰"},
+    {"type": "foyer",     "label": "ورودی",           "dimension_text": null},
+    {"type": "hall",      "label": "راهرو",           "dimension_text": "۴٫۵۰ در ۱٫۲۰"},
+    {"type": "storage",   "label": "انباری",          "dimension_text": "۱٫۸۰ در ۱٫۲۰"},
+    {"type": "balcony",   "label": "بالکن",           "dimension_text": "۳٫۰۰ در ۱٫۶۰"},
+    {"type": "closet",    "label": "کمد دیواری",      "dimension_text": null}
+  ],
+  "adjacencies": [
+    ["ورودی", "پذیرایی"],
+    ["پذیرایی", "هال"],
+    ["هال", "ناهارخوری"],
+    ["ناهارخوری", "آشپزخانه"],
+    ["ورودی", "سرویس بهداشتی"],
+    ["هال", "راهرو"],
+    ["راهرو", "اتاق خواب مستر"],
+    ["راهرو", "اتاق خواب"],
+    ["راهرو", "حمام"],
+    ["اتاق خواب مستر", "کمد دیواری"],
+    ["آشپزخانه", "انباری"],
+    ["پذیرایی", "بالکن"]
+  ]
+}

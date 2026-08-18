@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}برداشت پلان{% endblock %}</title>
+<style>
+  /* Deliberately one file and no framework: this loads on a phone with one bar
+     of signal, in a flat, which is the only place it is meant to be used. */
+  :root {
+    --ink: #16181d;
+    --muted: #6b7280;
+    --line: #d9dce3;
+    --bg: #fbfbfc;
+    --accent: #1f5fa8;
+    --warn: #a15c00;
+    --stop: #a11b1b;
+    --ok: #1c6b3f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 0 4rem;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.75 system-ui, "Segoe UI", Tahoma, sans-serif;
+  }
+  main { max-width: 34rem; margin: 0 auto; padding: 1.25rem; }
+  h1 { font-size: 1.35rem; margin: 0 0 .35rem; }
+  h2 { font-size: 1.05rem; margin: 1.75rem 0 .6rem; }
+  p { margin: .5rem 0; }
+  .lede { color: var(--muted); margin-bottom: 1.5rem; }
+  .card {
+    background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 1.1rem; margin: .9rem 0;
+  }
+  .question { font-size: 1.15rem; font-weight: 600; white-space: pre-line; }
+  .hint { color: var(--muted); font-size: .9rem; margin-top: .2rem; }
+
+  /* Choices are labels wrapping a radio, so the whole row is a tap target —
+     a thumb in a stairwell does not hit a 16px circle. */
+  .choice {
+    display: block; border: 1px solid var(--line); border-radius: 10px;
+    padding: .7rem .9rem; margin: .45rem 0; background: #fff; cursor: pointer;
+  }
+  .choice:has(input:checked) { border-color: var(--accent); background: #f2f7fd; }
+  .choice input { margin-inline-end: .5rem; }
+
+  input[type=text], input[type=number] {
+    width: 100%; padding: .75rem; font: inherit;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  }
+  button {
+    width: 100%; padding: .85rem; font: inherit; font-weight: 600;
+    border: 0; border-radius: 10px; background: var(--accent); color: #fff;
+    cursor: pointer; margin-top: .9rem;
+  }
+  button.ghost { background: #fff; color: var(--muted); border: 1px solid var(--line); }
+
+  .notice { border-inline-start: 3px solid var(--line); padding: .5rem .8rem; margin: .6rem 0; }
+  .notice.warning { border-color: var(--warn); color: var(--warn); }
+  .notice.ok { border-color: var(--ok); color: var(--ok); }
+
+  .gap { display: flex; gap: .55rem; padding: .45rem 0; align-items: flex-start; }
+  .gap.blocker { color: var(--stop); }
+  .gap.warning { color: var(--warn); }
+  .gap.info { color: var(--muted); }
+
+  .score { font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
+  .band { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: .4rem 0; border-bottom: 1px solid var(--line); }
+  td:last-child { text-align: end; font-variant-numeric: tabular-nums; }
+  img.plan { width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  a { color: var(--accent); }
+  .row { display: flex; gap: .5rem; }
+  .row select { flex: 1; padding: .6rem; font: inherit; border: 1px solid var(--line); border-radius: 8px; }
+  .row button { margin-top: 0; width: auto; padding: .6rem 1rem; }
+  .steps { color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

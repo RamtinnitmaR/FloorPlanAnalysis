@@ -1,0 +1,10 @@
+{
+  "adults": 2,
+  "children": [{ "age_band": "0-8" }, { "age_band": "9-17" }],
+  "works_from_home": "always",
+  "cooking": "daily",
+  "hosts_overnight": "rarely",
+  "hosts_guests": "often",
+  "step_free_required": false,
+  "aging_in_place": false
+}

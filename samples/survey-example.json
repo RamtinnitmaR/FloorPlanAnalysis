@@ -1,0 +1,351 @@
+{
+  "property_type": "apartment",
+  "level": "main",
+  "listing_area_sqm": 122.0,
+  "north_known": true,
+  "step_length_m": null,
+  "spaces": [
+    {
+      "id": "s01",
+      "type": "bedroom",
+      "label": "اتاق خواب",
+      "width_m": 3.8,
+      "length_m": 4.2,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "south",
+        "west"
+      ],
+      "windows": [
+        {
+          "wall": "south",
+          "count": 2
+        }
+      ],
+      "fixtures": [],
+      "is_master": true,
+      "envelope_checked": true
+    },
+    {
+      "id": "s02",
+      "type": "bedroom",
+      "label": "اتاق خواب",
+      "width_m": 3.2,
+      "length_m": 3.5,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "south"
+      ],
+      "windows": [
+        {
+          "wall": "south",
+          "count": 1
+        }
+      ],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s03",
+      "type": "bedroom",
+      "label": "اتاق خواب",
+      "width_m": 3.0,
+      "length_m": 3.4,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "west"
+      ],
+      "windows": [
+        {
+          "wall": "west",
+          "count": 1
+        }
+      ],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s04",
+      "type": "bathroom",
+      "label": "حمام",
+      "width_m": 2.2,
+      "length_m": 1.8,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s05",
+      "type": "toilet",
+      "label": "سرویس بهداشتی",
+      "width_m": 1.5,
+      "length_m": 1.1,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s06",
+      "type": "kitchen",
+      "label": "آشپزخانه",
+      "width_m": 3.6,
+      "length_m": 3.2,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "north"
+      ],
+      "windows": [
+        {
+          "wall": "north",
+          "count": 1
+        }
+      ],
+      "fixtures": [
+        "island"
+      ],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s07",
+      "type": "dining",
+      "label": "ناهارخوری",
+      "width_m": 3.0,
+      "length_m": 3.0,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "north"
+      ],
+      "windows": [
+        {
+          "wall": "north",
+          "count": 1
+        }
+      ],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s08",
+      "type": "reception",
+      "label": "پذیرایی",
+      "width_m": null,
+      "length_m": null,
+      "area_sqm": 28.0,
+      "provenance": "measured",
+      "exterior_walls": [
+        "south",
+        "east"
+      ],
+      "windows": [
+        {
+          "wall": "south",
+          "count": 2
+        },
+        {
+          "wall": "east",
+          "count": 1
+        }
+      ],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s09",
+      "type": "living",
+      "label": "هال",
+      "width_m": 4.2,
+      "length_m": 3.8,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "east"
+      ],
+      "windows": [
+        {
+          "wall": "east",
+          "count": 1
+        }
+      ],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s10",
+      "type": "foyer",
+      "label": "ورودی",
+      "width_m": 2.0,
+      "length_m": 1.6,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s11",
+      "type": "hall",
+      "label": "راهرو",
+      "width_m": 4.5,
+      "length_m": 1.2,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s12",
+      "type": "storage",
+      "label": "انباری",
+      "width_m": 1.8,
+      "length_m": 1.2,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s13",
+      "type": "balcony",
+      "label": "بالکن",
+      "width_m": 3.0,
+      "length_m": 1.6,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [
+        "south"
+      ],
+      "windows": [
+        {
+          "wall": "south",
+          "count": 1
+        }
+      ],
+      "fixtures": [],
+      "is_master": false,
+      "envelope_checked": true
+    },
+    {
+      "id": "s14",
+      "type": "closet",
+      "label": "کمد دیواری",
+      "width_m": 1.6,
+      "length_m": 0.9,
+      "area_sqm": null,
+      "provenance": "measured",
+      "exterior_walls": [],
+      "windows": [],
+      "fixtures": [
+        "wardrobe"
+      ],
+      "is_master": false,
+      "envelope_checked": true
+    }
+  ],
+  "connections": [
+    {
+      "from_id": "s10",
+      "to_id": "s08",
+      "kind": "cased_opening"
+    },
+    {
+      "from_id": "s08",
+      "to_id": "s09",
+      "kind": "open_boundary"
+    },
+    {
+      "from_id": "s09",
+      "to_id": "s07",
+      "kind": "open_boundary"
+    },
+    {
+      "from_id": "s07",
+      "to_id": "s06",
+      "kind": "cased_opening"
+    },
+    {
+      "from_id": "s10",
+      "to_id": "s05",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s09",
+      "to_id": "s11",
+      "kind": "cased_opening"
+    },
+    {
+      "from_id": "s11",
+      "to_id": "s01",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s11",
+      "to_id": "s02",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s11",
+      "to_id": "s03",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s11",
+      "to_id": "s04",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s01",
+      "to_id": "s14",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s06",
+      "to_id": "s12",
+      "kind": "swing_door"
+    },
+    {
+      "from_id": "s08",
+      "to_id": "s13",
+      "kind": "sliding_door"
+    }
+  ],
+  "entries": [
+    {
+      "space_id": "s10",
+      "role": "front"
+    },
+    {
+      "space_id": "s13",
+      "role": "outdoor"
+    }
+  ],
+  "stairs": [],
+  "level_changes": [],
+  "notes": null
+}
