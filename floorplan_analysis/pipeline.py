@@ -25,6 +25,7 @@ from .schemas import (
     PassA,
     PassB,
     PassC,
+    Preflight,
     Profile,
     Report,
     RunMeta,
@@ -58,19 +59,37 @@ def _extract(
     note: Callable[[str], None],
 ) -> tuple[PassA, PassB, PassC]:
     sha = ingested.sha256
+    known: dict[str, Any] = {}
     if use_cache:
         pass_a = cache.load_model(sha, "pass_a", PassA)
         pass_b = cache.load_model(sha, "pass_b", PassB)
         pass_c = cache.load_model(sha, "pass_c", PassC)
         if pass_a and pass_b and pass_c:
-            note("using cached extraction")
+            note("استفاده از استخراج کش‌شده")
             return pass_a, pass_b, pass_c
+        # Partial cache: whatever survived an earlier run that died part way is
+        # handed back to the chain so those passes are not paid for twice. A
+        # failed run used to leave nothing at all behind.
+        known = {
+            name: artifact
+            for name, artifact in (
+                ("preflight", cache.load_model(sha, "preflight", Preflight)),
+                ("pass_a", pass_a),
+                ("pass_b", pass_b),
+                ("pass_c", pass_c),
+            )
+            if artifact is not None
+        }
 
-    artifacts = run_all(client, ingested, on_progress=note)
-    cache.save(sha, "preflight", artifacts["preflight"])
-    cache.save(sha, "pass_a", artifacts["pass_a"])
-    cache.save(sha, "pass_b", artifacts["pass_b"])
-    cache.save(sha, "pass_c", artifacts["pass_c"])
+    # Written the instant each pass lands rather than after all four, so a
+    # failure late in the chain does not discard what was already paid for.
+    artifacts = run_all(
+        client,
+        ingested,
+        on_progress=note,
+        on_artifact=lambda name, artifact: cache.save(sha, name, artifact),
+        known=known,
+    )
     return artifacts["pass_a"], artifacts["pass_b"], artifacts["pass_c"]
 
 
@@ -90,13 +109,13 @@ def _score_and_assemble(
     log = DimensionLog()
     ctx = derive.build(pass_a, pass_b, pass_c, log)
 
-    note("scoring categories")
+    note("امتیازدهی دسته‌ها")
     categories = score_all(ctx)
     overall = compute_overall(categories)
 
     fit = None
     if profile is not None:
-        note("scoring household fit")
+        note("امتیازدهی تناسب با خانوار")
         fit = evaluate_fit(ctx, categories, profile, overall.score)
 
     null_findings = report_mod.collect_null_findings(ctx, categories, ingest_findings)
@@ -104,7 +123,7 @@ def _score_and_assemble(
     text: str | None = None
     validation: dict[str, Any] | None = None
     if client is not None:
-        note("generating narrative")
+        note("نگارش روایت")
         payload = narrative_mod.build_payload(
             plan=ctx.pass_a.plan,
             derived=ctx.derived,
@@ -118,8 +137,8 @@ def _score_and_assemble(
         validation = result.as_dict()
         if result.rejected_sentences:
             note(
-                f"validator dropped {len(result.rejected_sentences)} sentence(s) "
-                f"containing numbers with no provenance in the data"
+                f"اعتبارسنج {len(result.rejected_sentences)} جمله را که عدد بی‌پشتوانه "
+                f"داشتند حذف کرد"
             )
 
     meta = RunMeta(
@@ -145,6 +164,41 @@ def _score_and_assemble(
     )
 
 
+def score_passes(
+    pass_a: PassA,
+    pass_b: PassB,
+    pass_c: PassC,
+    *,
+    image: ImageMeta,
+    ingest_findings: list[IngestFinding] | None = None,
+    profile: Profile | None = None,
+    client: ExtractionClient | None = None,
+    on_progress: Progress = None,
+) -> Report:
+    """Score an extraction that did not come from this pipeline's vision passes.
+
+    The survey wizard builds the three pass models from what a visitor answered
+    rather than from an image, and everything downstream — derivation, scoring,
+    the null findings, the report — applies unchanged. Exposed as a named entry
+    point so that path does not have to reach for a private function.
+
+    With `client` left as None there is no model call anywhere in here, so this
+    runs without credentials.
+    """
+    return _score_and_assemble(
+        pass_a=pass_a,
+        pass_b=pass_b,
+        pass_c=pass_c,
+        image=image,
+        ingest_findings=list(ingest_findings or []),
+        profile=profile,
+        client=client,
+        passes_meta=client.passes if client else [],
+        latency=client.total_latency_s if client else 0.0,
+        note=on_progress or _noop,
+    )
+
+
 def analyze(
     image_path: str | Path,
     *,
@@ -160,16 +214,20 @@ def analyze(
     cache = cache or Cache()
 
     ingested = ingest(image_path)
-    note(f"ingested {ingested.meta.long_edge_px}px image, sha {ingested.sha256[:12]}")
+    note(f"تصویر با ضلع بزرگ {ingested.meta.long_edge_px} پیکسل خوانده شد، sha {ingested.sha256[:12]}")
     for warning in ingested.warnings:
-        note(f"warning: {warning.message}")
+        note(f"هشدار: {warning.message}")
 
     key = profile_key(profile)
     if use_cache:
-        cached = cache.load(ingested.sha256, key)
+        # `load_model` rather than a bare load: a report written before a schema
+        # change — a new derived field, a new space type — has to be a cache
+        # miss, not a crash on the way to returning it. Extraction is still
+        # cached separately, so the re-run costs scoring, not vision calls.
+        cached = cache.load_model(ingested.sha256, key, Report)
         if cached is not None:
-            note("returning cached report (identical bytes, identical report)")
-            return Report.model_validate(cached)
+            note("گزارش کش‌شده برگردانده شد (بایت یکسان، گزارش یکسان)")
+            return cached
 
     cache.save(ingested.sha256, "image", ingested.meta)
     cache.save(
@@ -181,7 +239,7 @@ def analyze(
     # Constructed here rather than at the top of the function so that a cached
     # report still costs no credentials at all.
     client = client or ExtractionClient(provider=provider)
-    note(f"provider chain: {' -> '.join(client.providers)}")
+    note(f"زنجیره‌ی سرویس‌دهنده: {' ← '.join(client.providers)}")
     pass_a, pass_b, pass_c = _extract(client, ingested, cache, use_cache, note)
 
     report = _score_and_assemble(
@@ -221,13 +279,13 @@ def rescore(
     image = cache.load_model(resolved, "image", ImageMeta)
     if not (pass_a and pass_b and pass_c and image):
         raise FileNotFoundError(
-            f"no cached extraction for {sha!r} in {cache.root}; run `fpa analyze` first"
+            f"برای {sha!r} استخراج کش‌شده‌ای در {cache.root} نیست؛ اول `fpa analyze` را اجرا کنید"
         )
 
     raw_findings = cache.load(resolved, "ingest_findings") or []
     findings = [IngestFinding.model_validate(f) for f in raw_findings]
 
-    note(f"rescoring {resolved[:12]} from cached extraction")
+    note(f"امتیازدهی دوباره‌ی {resolved[:12]} از روی استخراج کش‌شده")
     if with_narrative:
         client = client or ExtractionClient(provider=provider)
     else:

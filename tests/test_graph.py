@@ -82,6 +82,45 @@ def test_pass_through_rooms_empty_for_direct_connection():
     assert graph.pass_through_rooms("hall", "bedroom", zones) == []
 
 
+def test_crossing_a_social_space_is_not_passing_through():
+    """ورودی → پذیرایی → هال → راهرو → اتاق خواب is an ordinary layout.
+
+    Social rooms are meant to be crossed. Counting them made every apartment
+    whose bedroom corridor comes off the living space look like it had bedrooms
+    you could only reach through other bedrooms.
+    """
+    zones = {
+        "entry": "circulation", "reception": "social", "living": "social",
+        "corridor": "circulation", "bedroom": "private",
+    }
+    graph = SpaceGraph.build(
+        list(zones),
+        [
+            opening("entry", "reception"), opening("reception", "living"),
+            opening("living", "corridor"), opening("corridor", "bedroom"),
+        ],
+    )
+    assert graph.pass_through_rooms("entry", "bedroom", zones) == []
+
+
+def test_crossing_a_bedroom_still_counts():
+    zones = {"hall": "circulation", "bedroom1": "private", "bedroom2": "private"}
+    graph = SpaceGraph.build(
+        list(zones),
+        [opening("hall", "bedroom1"), opening("bedroom1", "bedroom2")],
+    )
+    assert graph.pass_through_rooms("hall", "bedroom2", zones) == ["bedroom1"]
+
+
+def test_crossing_a_service_room_still_counts():
+    zones = {"hall": "circulation", "laundry": "service", "bedroom": "private"}
+    graph = SpaceGraph.build(
+        list(zones),
+        [opening("hall", "laundry"), opening("laundry", "bedroom")],
+    )
+    assert graph.pass_through_rooms("hall", "bedroom", zones) == ["laundry"]
+
+
 def test_component_follows_only_the_named_kinds():
     graph = SpaceGraph.build(
         ["kitchen", "dining", "living", "study"],

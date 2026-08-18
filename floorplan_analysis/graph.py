@@ -13,6 +13,15 @@ from dataclasses import dataclass, field
 
 from .schemas import TRAVERSABLE_KINDS, Opening
 
+# Zones a route may cross without that counting against the plan. Circulation
+# exists to be walked through, and so, in practice, does a social space: getting
+# to the bedroom corridor by crossing the پذیرایی or the هال is how an ordinary
+# Iranian apartment is laid out, and it is not the fault the pass-through rule
+# is looking for. What the rule is looking for is being forced through someone's
+# bedroom, a bathroom, or a laundry — a room whose whole point is that it is not
+# a thoroughfare.
+TRANSIT_ZONES: frozenset[str] = frozenset({"circulation", "social"})
+
 
 @dataclass
 class SpaceGraph:
@@ -104,15 +113,17 @@ class SpaceGraph:
     def pass_through_rooms(
         self, a: str, b: str, zone_of: dict[str, str | None]
     ) -> list[str]:
-        """Non-circulation spaces you cross on the shortest route from a to b.
+        """Rooms you are forced through on the shortest route from a to b.
 
-        These are the rooms you walk *through* to get somewhere else, which is
-        the thing that makes a bedroom feel like a corridor.
+        Only spaces outside `TRANSIT_ZONES` count: these are the rooms you walk
+        *through* to get somewhere else that had no business being a route at
+        all, which is the thing that makes a bedroom feel like a corridor.
+        Crossing a hall or a living room is not that.
         """
         path = self.shortest_path(a, b)
         if path is None or len(path) <= 2:
             return []
-        return [n for n in path[1:-1] if zone_of.get(n) != "circulation"]
+        return [n for n in path[1:-1] if zone_of.get(n) not in TRANSIT_ZONES]
 
     def component(self, start: str, allowed_kinds: set[str]) -> set[str]:
         """Nodes reachable from `start` using only the given opening kinds."""

@@ -55,6 +55,7 @@ def test_sub_scores_appear_only_when_their_flag_is_on(ctx):
             works_from_home="always",
             cooking="daily",
             hosts_overnight="often",
+            hosts_guests="often",
             step_free_required=True,
         ),
         general,
@@ -62,7 +63,7 @@ def test_sub_scores_appear_only_when_their_flag_is_on(ctx):
     names = {s.name for s in flagged.sub_scores}
     assert names == {
         "child_safety", "work_from_home", "kitchen_and_daily_meals",
-        "guest_capacity", "step_free_access",
+        "guest_capacity", "guest_hosting", "step_free_access",
     }
 
 
@@ -80,7 +81,7 @@ def test_step_free_always_carries_the_clearance_caveat(ctx):
     categories = score_all(ctx)
     fit = evaluate(ctx, categories, Profile(aging_in_place=True), overall(categories).score)
     step_free = next(s for s in fit.sub_scores if s.name == "step_free_access")
-    assert any("turning clearance" in c for c in step_free.caveats)
+    assert any("شعاع گردش" in c for c in step_free.caveats)
 
 
 def test_stairs_drive_step_free_down(ctx):
@@ -116,7 +117,7 @@ def test_priorities_report_concerns_not_good_news(ctx):
     clean = {s.name for s in fit.sub_scores if not s.concerns}
     for item in fit.priorities:
         if item.source in clean:
-            assert "nothing flagged" in item.text
+            assert "بدون ایراد مشخص" in item.text
 
 
 # --- The +/-15 reconciliation ------------------------------------------------
@@ -145,7 +146,7 @@ def test_fit_is_clamped_and_flagged_when_it_diverges_too_far(ctx):
     fit = evaluate(ctx, categories, Profile(step_free_required=True), inconsistent_general)
 
     assert fit.rule_conflict is not None
-    assert "rule conflict" in fit.rule_conflict
+    assert "تعارض قاعده" in fit.rule_conflict
     assert abs(fit.score - inconsistent_general) <= config.MAX_FIT_DIVERGENCE + 1e-6
 
 
@@ -163,10 +164,10 @@ def test_spec_weight_table_cannot_trip_the_divergence_guard(ctx):
 
     profiles = [
         Profile(children=kids, works_from_home=wfh, hosts_overnight=hosts,
-                step_free_required=step_free)
-        for kids, wfh, hosts, step_free in product(
+                hosts_guests=guests, step_free_required=step_free)
+        for kids, wfh, hosts, guests, step_free in product(
             [[], [Child(age_band="0-8")]], ["never", "always"],
-            ["never", "often"], [False, True],
+            ["never", "often"], ["rarely", "often"], [False, True],
         )
     ]
 

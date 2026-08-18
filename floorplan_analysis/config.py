@@ -59,6 +59,20 @@ MAX_TOKENS = 32000
 # requests-per-minute limit is the binding constraint on how wide it can go.
 REFINE_WORKERS = int(os.environ.get("FPA_REFINE_WORKERS", "2"))
 
+# Refinement is one request per room, so it is most of what a run costs: a
+# fourteen-room plan is eighteen requests, and the free allowance for the
+# extraction model is twenty a minute. Set FPA_REFINE=0 to skip it and spend
+# four — preflight, and one for each of the three passes.
+#
+# On a photographed plan this is a bad trade — re-reading small dimension text
+# at 2x is the single biggest accuracy lever there is, which is why it stays on
+# by default. It is worth turning off when the sheet was rendered by
+# `survey/render.py`, where type is drawn at a guaranteed minimum size and the
+# full-page read has nothing left to recover.
+REFINE_ENABLED = os.environ.get("FPA_REFINE", "1").strip().lower() not in {
+    "0", "false", "no", "off",
+}
+
 # --- Ingest preconditions (spec section 0) ----------------------------------
 
 MIN_LONG_EDGE_PX = 1200          # below this: reject
@@ -95,10 +109,10 @@ LOW_DIMENSION_COVERAGE_CAP = 75.0
 LOW_DIMENSION_COVERAGE_THRESHOLD = 0.5
 
 BANDS = (
-    (82.0, "Strong"),
-    (68.0, "Solid"),
-    (55.0, "Mixed"),
-    (float("-inf"), "Compromised"),
+    (82.0, "قوی"),
+    (68.0, "خوب"),
+    (55.0, "متوسط"),
+    (float("-inf"), "ضعیف"),
 )
 
 # --- Household fit (spec section 4) -----------------------------------------

@@ -53,7 +53,7 @@ def run_preflight(client: ExtractionClient, ingested: Ingested) -> Preflight:
                 code="not_a_floor_plan",
                 severity="reject",
                 message=(
-                    "not a labelled floor plan"
+                    "این تصویر پلان معماری برچسب‌خورده نیست"
                     + (f": {result.notes}" if result.notes else "")
                 ),
             )
@@ -64,8 +64,7 @@ def run_preflight(client: ExtractionClient, ingested: Ingested) -> Preflight:
                 code="no_text_regions",
                 severity="reject",
                 message=(
-                    "not a labelled floor plan: no readable room labels or "
-                    "dimension text detected"
+                    "پلان برچسب‌خورده نیست: هیچ برچسب فضا یا متن ابعادِ خوانایی پیدا نشد"
                 ),
             )
         )
@@ -96,6 +95,8 @@ def refine_spaces(
     of which spaces the crop pass actually improved.
     """
     if not pass_a.spaces:
+        return pass_a, []
+    if not config.REFINE_ENABLED:
         return pass_a, []
 
     def refine(space: SpaceInventory) -> tuple[str, SpaceRefinement | None]:
@@ -197,31 +198,72 @@ def run_pass_c(client: ExtractionClient, ingested: Ingested, pass_a: PassA) -> P
 
 
 def run_all(
-    client: ExtractionClient, ingested: Ingested, on_progress: Any = None
+    client: ExtractionClient,
+    ingested: Ingested,
+    on_progress: Any = None,
+    on_artifact: Any = None,
+    known: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Full chain. Each artifact is returned as it is produced so a caller can
-    cache incrementally and not re-pay for completed passes after a failure."""
+    """Full chain, resumable.
+
+    `on_artifact(name, model)` fires the moment each pass lands, so a caller can
+    cache it before the next one gets a chance to fail. `known` supplies passes
+    that are already cached, which are then skipped entirely.
+
+    Both exist because these calls are the expensive part and a free tier's
+    per-minute quota is easy to exhaust: on a fourteen-room plan the chain is
+    seventeen requests, and losing pass B used to throw away the sixteen already
+    paid for. Resuming costs one request instead.
+    """
+    known = known or {}
 
     def note(msg: str) -> None:
         if on_progress:
             on_progress(msg)
 
-    note("pre-flight screening")
-    preflight = run_preflight(client, ingested)
+    def keep(name: str, artifact: Any) -> Any:
+        if on_artifact:
+            on_artifact(name, artifact)
+        return artifact
 
-    note("pass A: inventory")
-    pass_a = run_pass_a(client, ingested)
+    preflight = known.get("preflight")
+    if preflight is None:
+        note("غربالگری اولیه")
+        preflight = keep("preflight", run_preflight(client, ingested))
+    else:
+        note("غربالگری اولیه از کش")
 
-    note(f"pass A: refining {len(pass_a.spaces)} room crops at 2x")
-    pass_a, improved = refine_spaces(client, ingested, pass_a)
-    if improved:
-        note(f"pass A: crop pass improved {len(improved)} space(s): {', '.join(improved)}")
+    improved: list[str] = []
+    pass_a = known.get("pass_a")
+    if pass_a is None:
+        note("پاس A: فهرست فضاها")
+        pass_a = run_pass_a(client, ingested)
 
-    note("pass B: topology")
-    pass_b = run_pass_b(client, ingested, pass_a)
+        if config.REFINE_ENABLED:
+            note(f"پاس A: بازخوانی {len(pass_a.spaces)} برش اتاق با بزرگ‌نمایی ۲ برابر")
+        else:
+            note("پاس A: بازخوانی برش‌ها خاموش است (FPA_REFINE=0)")
+        pass_a, improved = refine_spaces(client, ingested, pass_a)
+        if improved:
+            note(f"پاس A: بازخوانی برش‌ها {len(improved)} فضا را بهتر کرد: {', '.join(improved)}")
+        # Cached only after refinement, so a resume never re-pays for the crops.
+        keep("pass_a", pass_a)
+    else:
+        note("پاس A از کش")
 
-    note("pass C: envelope and fixtures")
-    pass_c = run_pass_c(client, ingested, pass_a)
+    pass_b = known.get("pass_b")
+    if pass_b is None:
+        note("پاس B: توپولوژی دسترسی")
+        pass_b = keep("pass_b", run_pass_b(client, ingested, pass_a))
+    else:
+        note("پاس B از کش")
+
+    pass_c = known.get("pass_c")
+    if pass_c is None:
+        note("پاس C: پوسته‌ی بیرونی و عناصر ثابت")
+        pass_c = keep("pass_c", run_pass_c(client, ingested, pass_a))
+    else:
+        note("پاس C از کش")
 
     return {
         "preflight": preflight,

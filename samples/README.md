@@ -6,6 +6,16 @@ which pairs images with ground-truth JSON. Nothing here is labelled.
 All six pass `check_preconditions`; the one warning is noted below. Ordered
 easiest to hardest.
 
+**None of these is an Iranian plan.** They are English- and Spanish-labelled
+imperial drawings, kept because they exercise the ingest and extraction edges
+(legends, multi-level sheets, degraded scans, vulgar fractions) and because the
+pipeline still has to handle a foreign plan. They do **not** exercise the
+Persian path — Persian labels, Persian digits, «در» separators, پذیرایی/نشیمن,
+سرویس/حمام. That coverage currently lives only in the `iranian_plan()` test
+fixture and `eval/labels/example-plan-fa.json`. Real Persian sample images are
+the gap worth filling first — see [Adding a Persian
+sample](#adding-a-persian-sample) below.
+
 | File | Source px | What it exercises |
 |---|---|---|
 | `2bhk-bungalow.jpg` | 2160×2576 | The happy path. Single level, every room named and dimensioned as `14'0"X10'0"`, fixtures drawn, doors keyed D1/D2, windows keyed W/V. No north arrow — so the report should take the top as north and say it assumed that. |
@@ -32,3 +42,61 @@ paste generated reports from them into anything published without attribution.
 
 Free-tier Gemini may retain content for product improvement, which is fine for
 these and is not fine for client drawings — see the note in the top-level README.
+
+## Adding a Persian sample
+
+### What makes one worth adding
+
+Thresholds are `check_preconditions` in `floorplan_analysis/ingest.py`, reading
+`config.py` — check against the code rather than against these numbers if they
+ever disagree:
+
+- **Long edge ≥ 1200 px**, or ingest rejects it outright. Under 2000 px it is
+  accepted with a `resolution_marginal` warning, and Persian dimension text is
+  usually the first thing to become unreadable at that size. Above 2576 px the
+  image is downscaled for the model anyway, so more than that buys nothing.
+- **Aspect ratio ≤ 4:1**, or it warns about a multi-level sheet.
+- **One floor level per image.** Crop a two-level sheet into two files.
+- **Persian room labels and printed dimension strings have to be legible.** A
+  plan without them passes ingest and then tells us nothing: it exercises no
+  part of the Persian path, and only adds weight to the repo.
+
+A sample is most valuable when it carries the distinctions the schema gained for
+Iranian plans and that nothing but the test fixture currently covers: a پذیرایی
+drawn separately from a نشیمن, a سرویس بهداشتی separate from a حمام, an انباری,
+a بالکن, and a متراژ printed instead of two sides («۱۸ متر مربع»).
+
+### Checking one without spending API quota
+
+Neither of these makes a model call or needs a key:
+
+```sh
+# Does it clear ingest, and with which warnings?
+.venv/bin/python -c "from floorplan_analysis.ingest import ingest; \
+i = ingest('samples/<file>.jpg'); print(i.meta); \
+[print(f.severity, f.message) for f in i.findings]"
+
+# Do the dimension strings you can see on the drawing actually parse?
+.venv/bin/fpa parse-dim "۳٫۵۰ در ۴٫۲۰" "۳۵۰ × ۴۲۰" "۱۸ متر مربع"
+```
+
+If a printed format on the plan comes back as `خوانده نشد`, that is a normalizer
+gap, not a bad sample — add the format to the table in `tests/test_persian.py`
+and to `normalize.py`.
+
+### What to write down
+
+Each sample gets a row in the table above (file, source pixels, what it
+exercises) and a line under Provenance naming the licence and the author. That
+second part is not bookkeeping: this repo is public, so anything committed here
+is republished. **Do not commit a client's drawing, or a plan from a listing,
+without permission** — and note that the free-tier warning above applies to
+running one through the pipeline at all, not just to committing it.
+
+If you ever want a fallback source, Wikimedia Commons has
+[Floor plans of houses in Iran](https://commons.wikimedia.org/wiki/Category:Floor_plans_of_houses_in_Iran).
+Be warned that it is thin: most of its 15 files are under the 1200 px floor or
+are not dwellings (a palace, a bathhouse, a city map), and the three that do
+clear ingest — measured survey drawings of one unidentified house, 1264×1752,
+CC BY-SA 4.0 by Alifz1980 — are a traditional courtyard house, so they carry
+none of the پذیرایی / انباری / بالکن vocabulary a modern apartment plan would.

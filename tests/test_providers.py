@@ -574,7 +574,7 @@ def test_a_token_ceiling_on_the_last_provider_is_still_a_clear_error():
     truncated = Reply(text="{", status="incomplete")
     only = StubBackend(providers.GEMINI, [truncated])
 
-    with pytest.raises(ExtractionError, match="token ceiling"):
+    with pytest.raises(ExtractionError, match="سقف"):
         call_pass_a(ExtractionClient(backends_=[only]))
 
 
@@ -604,7 +604,7 @@ def test_a_second_malformed_reply_is_a_failure_not_a_third_try():
     backend = StubBackend(providers.GROQ, [ok_reply("nope"), ok_reply("still nope")])
     client = ExtractionClient(backends_=[backend])
 
-    with pytest.raises(ExtractionError, match="does not match its schema, twice"):
+    with pytest.raises(ExtractionError, match="دو بار با schema"):
         call_pass_a(client)
     assert backend.calls == 2
 
@@ -614,7 +614,7 @@ def test_a_server_enforced_schema_is_not_retried():
     backend = StubBackend(providers.GEMINI, [ok_reply("not json", mode="native")])
     client = ExtractionClient(backends_=[backend])
 
-    with pytest.raises(ExtractionError, match="does not match its schema"):
+    with pytest.raises(ExtractionError, match="با schema‌ش نمی‌خواند"):
         call_pass_a(client)
     assert backend.calls == 1
 

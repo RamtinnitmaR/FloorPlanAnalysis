@@ -55,7 +55,7 @@ def _load(path: Path) -> tuple[bytes, Image.Image]:
                 IngestFinding(
                     code="unreadable_image",
                     severity="reject",
-                    message=f"could not decode image: {exc}",
+                    message=f"تصویر قابل خواندن نبود: {exc}",
                 )
             ]
         ) from exc
@@ -75,8 +75,8 @@ def check_preconditions(width: int, height: int) -> list[IngestFinding]:
                 code="resolution_too_low",
                 severity="reject",
                 message=(
-                    f"image too low-resolution to read labels "
-                    f"({long_edge}px long edge, minimum {config.MIN_LONG_EDGE_PX}px)"
+                    f"کیفیت تصویر برای خواندن برچسب‌ها پایین است "
+                    f"(ضلع بزرگ {long_edge} پیکسل، حداقل {config.MIN_LONG_EDGE_PX} پیکسل)"
                 ),
             )
         )
@@ -86,8 +86,8 @@ def check_preconditions(width: int, height: int) -> list[IngestFinding]:
                 code="resolution_marginal",
                 severity="warn",
                 message=(
-                    f"dimension text may be unreadable at {long_edge}px long edge; "
-                    f"treat missing dimensions as a legibility problem, not an absence"
+                    f"با ضلع بزرگ {long_edge} پیکسل ممکن است متن ابعاد خوانده نشود؛ "
+                    f"ابعاد جاافتاده را نشانه‌ی ناخوانایی بدانید، نه نبودِ ابعاد"
                 ),
             )
         )
@@ -98,8 +98,8 @@ def check_preconditions(width: int, height: int) -> list[IngestFinding]:
                 code="aspect_ratio_extreme",
                 severity="warn",
                 message=(
-                    f"aspect ratio {aspect:.1f}:1 suggests a multi-level sheet; "
-                    f"crop to a single level for a reliable read"
+                    f"نسبت ابعاد {aspect:.1f}:۱ نشان می‌دهد چند طبقه در یک برگه‌اند؛ "
+                    f"برای خواندن مطمئن، تصویر را به یک طبقه برش بزنید"
                 ),
             )
         )

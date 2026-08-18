@@ -187,11 +187,11 @@ def evaluate_image(
                 result.extraction = score_extraction(labels, pass_a, pass_b)
                 break
         else:
-            result.errors.append("no cached extraction available for offline eval")
+            result.errors.append("برای ارزیابی آفلاین، استخراج کش‌شده‌ای در دسترس نیست")
         return result
 
     if not image_path.is_file():
-        result.errors.append(f"image not found: {image_path}")
+        result.errors.append(f"تصویر پیدا نشد: {image_path}")
         return result
 
     for run in range(runs):
@@ -207,7 +207,7 @@ def evaluate_image(
                 on_progress=(lambda m: print(f"    {m}")) if verbose else None,
             )
         except Exception as exc:  # noqa: BLE001 - one bad image must not stop the sweep
-            result.errors.append(f"run {run + 1}: {exc}")
+            result.errors.append(f"اجرای {run + 1}: {exc}")
             continue
 
         _accumulate(result, report)
@@ -236,16 +236,18 @@ def run_eval(
 ) -> int:
     label_files = sorted(corpus.glob("*.json"))
     if not label_files:
-        print(f"no label files found in {corpus}")
+        print(f"هیچ فایل برچسبی در {corpus} نیست")
         return 2
 
     cache = Cache(cache_dir)
     # Stability is a property of one model. Left unpinned across a chain, a
     # sigma would be measuring the gap between two providers instead.
     if provider:
-        print(f"pinned to provider: {provider}")
+        print(f"چسبیده به سرویس‌دهنده: {provider}")
     results = [evaluate_image(p, runs, cache, verbose, provider) for p in label_files]
 
+    # نام ستون‌ها انگلیسی می‌ماند: عرضِ ثابتِ جدول با متن فارسی به هم می‌ریزد،
+    # و این خروجی برای توسعه‌دهنده است نه مشتری.
     print(f"\n{'image':<24} {'recall':>7} {'prec':>7} {'label':>7} {'dim':>7} {'adjF1':>7} {'sigma':>7}")
     print("-" * 72)
     for result in results:
@@ -264,13 +266,13 @@ def run_eval(
             print(f"  ! {error}")
 
     print("-" * 72)
-    print("corpus means")
+    print("میانگین مجموعه")
     for name, values in (
-        ("room recall", [r.extraction.room_recall for r in results]),
-        ("room precision", [r.extraction.room_precision for r in results]),
-        ("label accuracy", [r.extraction.label_accuracy for r in results]),
-        ("dimension exact match", [r.extraction.dimension_exact_match for r in results]),
-        ("adjacency F1", [r.extraction.adjacency_f1 for r in results]),
+        ("بازیابی فضاها", [r.extraction.room_recall for r in results]),
+        ("دقت فضاها", [r.extraction.room_precision for r in results]),
+        ("درستی برچسب", [r.extraction.label_accuracy for r in results]),
+        ("تطابق دقیق ابعاد", [r.extraction.dimension_exact_match for r in results]),
+        ("F1 مجاورت", [r.extraction.adjacency_f1 for r in results]),
     ):
         print(f"  {name:<24} {_mean([v for v in values if v is not None])}")
 
@@ -280,23 +282,23 @@ def run_eval(
     total_cached = sum(r.cache_read_tokens for r in results)
     latencies = [v for r in results for v in r.latency_s]
     if latencies:
-        print(f"  {'mean latency per report':<24} {_mean(latencies)}s")
+        print(f"  میانگین زمان هر گزارش: {_mean(latencies)}s")
         print(
-            f"  {'tokens in/out/think/cached':<24} "
+            f"  توکن ورودی/خروجی/تفکر/کش‌شده: "
             f"{total_in} / {total_out} / {total_thought} / {total_cached}"
         )
     failures = sum(r.dimension_failures for r in results)
-    print(f"  {'dimension parse failures':<24} {failures}")
+    print(f"  ابعادی که خوانده نشد: {failures}")
 
     sigmas = [r.stability_sigma for r in results if r.stability_sigma is not None]
     if not sigmas:
-        print("\nno stability measurement (need --runs 2 or more)")
+        print("\nسنجش پایداری انجام نشد (به --runs ۲ یا بیشتر نیاز است)")
         return 0
 
     worst = max(sigmas)
-    print(f"\nscore stability: worst sigma {worst}, target < {config.STABILITY_SIGMA_TARGET}")
+    print(f"\nپایداری امتیاز: بدترین سیگما {worst}، هدف < {config.STABILITY_SIGMA_TARGET}")
     if worst >= config.STABILITY_SIGMA_TARGET:
-        print("FAIL: score stability regressed past target")
+        print("ناموفق: پایداری امتیاز از هدف عقب‌تر رفت")
         return 1
-    print("PASS")
+    print("موفق")
     return 0

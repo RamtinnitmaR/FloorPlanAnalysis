@@ -17,10 +17,14 @@ Level = Literal["main", "upper", "lower", "unknown"]
 UnitSystem = Literal["imperial", "metric", "mixed", "unknown"]
 Legibility = Literal["high", "medium", "low"]
 
+# `reception`, `toilet`, `storage` and `balcony` are the Iranian-plan additions.
+# A پذیرایی is not a نشیمن, a سرویس بهداشتی is not a حمام, and an انباری is not
+# a closet — collapsing any of those pairs loses the distinction the scoring
+# rules below actually key off.
 SpaceType = Literal[
-    "bedroom", "bathroom", "kitchen", "dining", "living", "closet", "pantry",
-    "laundry", "foyer", "hall", "stair", "garage", "porch", "terrace",
-    "utility", "office", "unlabelled", "other",
+    "bedroom", "bathroom", "toilet", "kitchen", "dining", "living", "reception",
+    "closet", "storage", "pantry", "laundry", "foyer", "hall", "stair", "garage",
+    "porch", "terrace", "balcony", "utility", "office", "unlabelled", "other",
 ]
 
 OpeningKind = Literal[
@@ -38,17 +42,27 @@ Zone = Literal["private", "social", "service", "circulation"]
 DimensionSource = Literal["printed", "absent"]
 
 # The zone map from spec section 2. Types not listed here have no zone.
+# A پذیرایی is social like a نشیمن; a سرویس بهداشتی is private like a حمام; an
+# انباری is service like a pantry. Outdoor types (terrace, balcony, porch) stay
+# unzoned, since they are not part of the internal circulation.
 ZONE_OF: dict[str, Zone] = {
-    "bedroom": "private", "bathroom": "private", "closet": "private",
+    "bedroom": "private", "bathroom": "private", "toilet": "private",
+    "closet": "private",
     "living": "social", "dining": "social", "kitchen": "social",
+    "reception": "social",
     "laundry": "service", "garage": "service", "utility": "service",
-    "pantry": "service",
+    "pantry": "service", "storage": "service",
     "foyer": "circulation", "hall": "circulation", "stair": "circulation",
 }
 
 HABITABLE_TYPES: frozenset[str] = frozenset(
-    {"bedroom", "kitchen", "dining", "living", "office"}
+    {"bedroom", "kitchen", "dining", "living", "reception", "office"}
 )
+
+# Types that count as دستشویی/حمام provision. A توالت is half a bathroom for
+# ratio purposes: it serves guests but not the household's daily needs.
+BATHING_TYPES: frozenset[str] = frozenset({"bathroom"})
+TOILET_TYPES: frozenset[str] = frozenset({"toilet"})
 
 # Openings a person can actually pass through. `open_boundary` counts as a
 # connection for graph purposes but is kept distinct because it means the two
@@ -265,7 +279,12 @@ class Derived(Strict):
     convertible_room_ids: list[str]
     bedroom_ids: list[str]
     bathroom_ids: list[str]
+    toilet_ids: list[str]
+    reception_ids: list[str]
     circulation_ratio: float | None
+    # Share of habitable rooms with an opening on the southern wall — the
+    # واحد جنوبی question. None when no envelope data resolved.
+    south_facing_ratio: float | None
     smallest_bedroom_sqm: float | None
     largest_bedroom_sqm: float | None
     bedroom_area_spread: float | None
@@ -318,6 +337,11 @@ class Profile(Strict):
     works_from_home: Literal["sometimes", "always", "never"] = "never"
     cooking: Literal["daily", "occasional", "rare"] = "occasional"
     hosts_overnight: Literal["often", "rarely", "never"] = "never"
+    # مهمان‌داری روزانه: hosting that does not involve an overnight stay is the
+    # common case in an Iranian household and asks different things of a plan —
+    # a پذیرایی that seats a group, a سرویس مهمان reachable without crossing the
+    # bedrooms, a kitchen that can serve it.
+    hosts_guests: Literal["often", "sometimes", "rarely"] = "sometimes"
     step_free_required: bool = False
     aging_in_place: bool = False
 

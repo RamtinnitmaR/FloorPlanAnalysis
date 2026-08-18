@@ -7,6 +7,7 @@ the reader sees them even if the narrative drops one.
 
 from __future__ import annotations
 
+from . import fa
 from .derive import PlanContext
 from .schemas import (
     CategoryScore,
@@ -21,11 +22,12 @@ from .schemas import (
 
 def orientation_assumption(north_arrow_present: bool) -> str:
     if north_arrow_present:
-        return "A north arrow was found on the drawing; wall orientations follow it."
+        return "فلش شمال روی نقشه پیدا شد؛ جهت دیوارها بر همان اساس است."
     return (
-        "No north arrow was found. Wall orientations are relative to the image, "
-        "with the top of the sheet taken as north. This is an assumption about "
-        "the drawing, not a statement about how the building sits on its site."
+        "فلش شمال روی نقشه نبود. جهت دیوارها نسبت به خود تصویر سنجیده شده و بالای "
+        "برگه شمال فرض شده است. این فرضی درباره‌ی نقشه است، نه حکمی درباره‌ی جهت "
+        "واقعی ساختمان روی زمین — شمالی یا جنوبی بودن واحد و جهت قبله را باید جدا "
+        "بررسی کنید."
     )
 
 
@@ -42,61 +44,61 @@ def collect_null_findings(
 
     if plan.stated_total_area.text is None:
         findings.append(
-            "No total floor area is printed on the drawing. Any area figure quoted "
-            "elsewhere should be confirmed against the plan."
+            "متراژ کل روی نقشه چاپ نشده است. هر عدد متراژی که جای دیگری اعلام شده "
+            "باید با خود نقشه تطبیق داده شود."
         )
     if not plan.north_arrow_present:
         findings.append(
-            "No north arrow appears on the drawing, so orientation is assumed from "
-            "the image. Confirm the building's true orientation before relying on "
-            "any daylight conclusion."
+            "فلش شمال روی نقشه نیست، پس جهت‌ها از روی خود تصویر فرض شده‌اند. پیش از "
+            "تکیه بر هر نتیجه‌ای درباره‌ی نور و جهت آفتاب، جهت واقعی ساختمان را "
+            "بررسی کنید."
         )
     if not plan.printed_overall_dimensions:
-        findings.append("No overall dimensions are printed on the sheet edges.")
+        findings.append("ابعاد کلی روی لبه‌های برگه چاپ نشده است.")
     if plan.label_legibility == "low":
         findings.append(
-            "Room labels and dimension text render poorly at this resolution, so "
-            "some rooms may be mis-typed or missing a dimension."
+            "برچسب فضاها و متن ابعاد در این کیفیت تصویر بد خوانده می‌شود، پس ممکن "
+            "است نوع بعضی فضاها اشتباه یا ابعادشان جا افتاده باشد."
         )
 
     unlabelled = [s.id for s in ctx.derived.spaces if s.label_verbatim is None]
     if unlabelled:
         findings.append(
-            f"{len(unlabelled)} space(s) carry no printed label "
-            f"({', '.join(unlabelled)}); their use is unidentified."
+            f"{fa.num(len(unlabelled))} فضا برچسب چاپ‌شده ندارند "
+            f"({fa.join(unlabelled)})؛ کاربری‌شان مشخص نیست."
         )
 
     undimensioned = [
         s for s in ctx.derived.spaces if s.dimension.source == "absent"
     ]
     if undimensioned:
-        names = ", ".join((s.label_verbatim or s.id) for s in undimensioned)
+        names = fa.join([fa.space_name(s.label_verbatim, s.type) for s in undimensioned])
         findings.append(
-            f"{len(undimensioned)} space(s) carry no readable printed dimension "
-            f"({names}); their areas cannot be computed from the drawing."
+            f"{fa.num(len(undimensioned))} فضا ابعاد چاپ‌شده‌ی خوانا ندارند "
+            f"({names})؛ مساحت‌شان از روی نقشه قابل محاسبه نیست."
         )
 
     if not ctx.pass_b.openings:
         findings.append(
-            "No openings were extracted, so no circulation, privacy, or flow "
-            "conclusion can be drawn from this plan."
+            "هیچ بازشویی استخراج نشد، پس درباره‌ی دسترسی، حریم و روانی پلان نمی‌توان "
+            "نتیجه‌ای گرفت."
         )
     if not ctx.pass_c.spaces:
         findings.append(
-            "No exterior envelope data was extracted, so daylight and aspect "
-            "cannot be assessed."
+            "داده‌ای از پوسته‌ی بیرونی استخراج نشد، پس نور طبیعی و جبهه‌بندی قابل "
+            "ارزیابی نیست."
         )
 
     for reason in ctx.derived.null_reasons.values():
-        findings.append(f"Derived value unavailable: {reason}.")
+        findings.append(f"مقدار مشتق‌شده در دسترس نیست: {reason}.")
 
     for category in categories:
         if category.status == "insufficient_data":
             unresolved = [s.name for s in category.signals if not s.resolved]
             findings.append(
-                f"{category.category.replace('_', ' ').title()} returned no score: "
-                f"only {round(category.coverage * 100)}% of its signals resolved "
-                f"(missing: {', '.join(unresolved)})."
+                f"«{fa.CATEGORY.get(category.category, category.category)}» امتیاز نگرفت: "
+                f"تنها {fa.pct(category.coverage)} از سیگنال‌هایش پاسخ دادند "
+                f"(بی‌پاسخ: {', '.join(unresolved)})."
             )
 
     return findings

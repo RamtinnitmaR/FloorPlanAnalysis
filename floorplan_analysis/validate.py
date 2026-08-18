@@ -18,21 +18,48 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .fa import to_latin_digits
+
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
-_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+|\n+")
+# Persian sentences end on «.» or «؟» or «!»؛ «؛» also closes a claim here.
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?؟؛])\s+|\n+")
 # A leading "1." / "2)" is list furniture, not a claim about the plan.
 _LIST_MARKER = re.compile(r"^\s*\d{1,2}[.)]\s")
 
 # Topics a drawing cannot settle. Mentioning them is fine; asserting them is not.
+# Both languages are listed: the narrative is Persian, but a model that slips
+# into English on a technical term must not slip past the check with it.
 _UNVERIFIABLE = {
-    "ventilation": ("ventilation", "extraction", "air change"),
-    "insulation": ("insulation", "r-value", "u-value", "thermal"),
-    "acoustics": ("acoustic", "soundproof", "sound transmission", "noise transfer"),
-    "construction": ("wall construction", "stud", "load-bearing", "structural"),
-    "legal status": ("habitable status", "building code", "code-compliant", "egress compliant"),
+    "تهویه": ("ventilation", "extraction", "air change", "تهویه", "هواکش", "مکش"),
+    "عایق‌بندی": ("insulation", "r-value", "u-value", "thermal", "عایق", "حرارتی"),
+    "صوت": ("acoustic", "soundproof", "sound transmission", "noise transfer",
+             "آکوستیک", "عایق صوتی", "صداگیر", "انتقال صدا"),
+    "سازه": ("wall construction", "stud", "load-bearing", "structural",
+              "جنس دیوار", "دیوار باربر", "سازه‌ای", "اسکلت"),
+    "ضوابط": ("habitable status", "building code", "code-compliant", "egress compliant",
+               "مقررات ملی", "ضوابط شهرداری", "پروانه", "پایان کار"),
 }
-_ACTION_WORDS = ("confirm", "verify", "check", "ask", "consult", "cannot", "not assessable",
-                 "unknown", "would need", "should be", "review")
+_ACTION_WORDS = (
+    "confirm", "verify", "check", "ask", "consult", "cannot", "not assessable",
+    "unknown", "would need", "should be", "review",
+    "بررسی", "تأیید", "تایید", "استعلام", "مشورت", "پرسیده", "کنترل",
+    "نمی‌توان", "نمی توان", "قابل ارزیابی نیست", "نامشخص", "باید", "لازم است",
+)
+
+# Persian function words carry no information about which finding a sentence is
+# addressing, so they cannot be the term that proves the narrative covered it.
+_STOP_WORDS = {
+    "the", "a", "an", "no", "is", "are", "was", "were", "on", "in", "of", "for",
+    "and", "this", "that", "it", "its", "has", "have", "not", "with", "any",
+    "plan", "drawing", "room", "space", "printed",
+    "این", "آن", "که", "است", "هست", "نیست", "شده", "شود", "می‌شود", "برای",
+    "روی", "از", "به", "با", "را", "هیچ", "هم", "یک", "باید", "ندارد", "دارد",
+    "نقشه", "پلان", "فضا", "فضای", "فضاها", "اتاق", "چاپ", "چاپ‌شده", "قابل",
+    "بررسی", "کنید", "آن‌ها", "خود", "پس", "تا", "یا", "و", "در",
+}
+# Persian words are meaningful from three letters up («نور»، «حمام»)؛ the Latin
+# floor stays at four.
+_TERM = re.compile(r"[a-z]{4,}|[ؠ-ۿ‌]{3,}")
 
 
 @dataclass
@@ -78,7 +105,7 @@ def allowed_numbers(payload: Any) -> set[str]:
                 add(round(float(node) * 100))
             return
         if isinstance(node, str):
-            for match in _NUMBER.findall(node):
+            for match in _NUMBER.findall(to_latin_digits(node)):
                 add(float(match))
             return
         if isinstance(node, dict):
@@ -107,7 +134,9 @@ def check_numbers(text: str, payload: Any) -> tuple[str, list[dict[str, Any]], i
     rejected: list[dict[str, Any]] = []
 
     for sentence in split_sentences(text):
-        body = _LIST_MARKER.sub("", sentence)
+        # Persian digits are the same claim as Latin ones: «۱۴٫۸۹» must be
+        # checked against 14.89 in the payload, not waved through unread.
+        body = to_latin_digits(_LIST_MARKER.sub("", sentence))
         offending = [n for n in _NUMBER.findall(body) if _canonical(float(n)) not in allowed]
         if offending:
             rejected.append({"sentence": sentence, "numbers": sorted(set(offending))})
@@ -136,15 +165,10 @@ def check_null_findings(text: str, null_findings: list[str]) -> list[str]:
     the check looks for the distinctive terms rather than the sentence.
     """
     lowered = text.lower()
-    stop = {
-        "the", "a", "an", "no", "is", "are", "was", "were", "on", "in", "of", "for",
-        "and", "this", "that", "it", "its", "has", "have", "not", "with", "any",
-        "plan", "drawing", "room", "space", "printed",
-    }
     unaddressed: list[str] = []
     for finding in null_findings:
         terms = [
-            w for w in re.findall(r"[a-z]{4,}", finding.lower()) if w not in stop
+            w for w in _TERM.findall(finding.lower()) if w not in _STOP_WORDS
         ]
         if terms and not any(term in lowered for term in terms):
             unaddressed.append(finding)

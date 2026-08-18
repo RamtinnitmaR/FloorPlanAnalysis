@@ -15,7 +15,7 @@ def band_for(score: float) -> str:
     for threshold, label in config.BANDS:
         if score >= threshold:
             return label
-    return "Compromised"
+    return config.BANDS[-1][1]
 
 
 def overall(categories: list[CategoryScore]) -> OverallScore:

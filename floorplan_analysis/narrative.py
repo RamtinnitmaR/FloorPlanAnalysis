@@ -44,16 +44,16 @@ def build_payload(
 
 def _instruction(payload: dict[str, Any], retry_note: str | None) -> str:
     text = (
-        "Write the findings section from this analysis payload.\n\n"
+        "بخش یافته‌ها را از روی این داده‌ی تحلیل بنویس.\n\n"
         f"```json\n{json.dumps(payload, indent=2, sort_keys=True, default=str)}\n```"
     )
     if retry_note:
         text += (
-            "\n\nYour previous attempt was rejected by the validator:\n"
+            "\n\nاعتبارسنج نوشته‌ی قبلی‌ات را رد کرد:\n"
             f"{retry_note}\n"
-            "Every number you write has to appear in the payload above. Rewrite "
-            "without the unsupported figures — drop the claim rather than "
-            "rounding it to something that looks close."
+            "هر عددی که می‌نویسی باید در همین داده‌ی بالا باشد. دوباره بنویس و "
+            "ارقام بی‌پشتوانه را بردار — به جای گرد کردن به عددی که نزدیک به نظر "
+            "می‌رسد، خودِ ادعا را حذف کن."
         )
     return text
 

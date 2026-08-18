@@ -1,7 +1,13 @@
 # Floor Plan Analysis
 
 Takes one JPEG of a single floor level and produces a structured, scored,
-narrated report. Implements `floorplan-analysis-spec.md`.
+narrated report **in Persian, for Iranian plans**. Implements
+`floorplan-analysis-spec.md`.
+
+Persian is not a translation layer bolted on top: the labels («پذیرایی»، «هال»،
+«سرویس بهداشتی»)، the digits (۳٫۵۰ × ۴٫۲۰)، and the questions worth asking of an
+Iranian home (مسیر مهمان، واحد شمالی/جنوبی، انباری) are in the schema, the
+parser, and the scoring rules. See **[راهنمای فارسی](#راهنمای-فارسی)** below.
 
 The shape of the thing: four narrow vision calls extract what is drawn, then
 everything else — dimensions, adjacency, derived fields, five category scores,
@@ -93,13 +99,212 @@ fpa analyze plan.jpg --provider groq                    # pin one provider (defa
 fpa providers                                           # which keys are set, and what they resolve to
 
 fpa rescore <sha>  --profile profiles/accessible.json   # re-score from cache, no vision calls
-fpa parse-dim "12'-4\" X 13'-0\""                       # debug the normalizer
+fpa parse-dim "۳٫۵۰ در ۴٫۲۰ متر"                        # debug the normalizer
 fpa eval --corpus eval/labels --runs 3                  # metrics + score stability
 ```
 
 `rescore` is the loop for tuning scoring rules: it replays everything downstream
 of extraction from the cache, so it costs one cheap narrative call instead of
 four vision calls — or nothing at all with `--no-narrative`.
+
+## Surveying a home that has no plan
+
+Most flats a buyer walks into have no drawing at all, or one nobody will hand
+over. `fpa survey` is the other way in: a guided walk-through that a person with
+no architectural training can complete while standing in the property.
+
+```sh
+fpa survey new --out visit.json         # the wizard: room by room, as you walk
+fpa survey new --resume visit.json      # carry on an interrupted visit
+fpa survey check visit.json             # what is still missing, and what it costs
+fpa survey adjust visit.json            # pin a room to an outer wall when the schematic gets it wrong
+fpa survey score visit.json             # the full report — no image, no API key
+fpa survey render visit.json --out plan.png --check
+
+fpa survey serve                        # the same walk-through in a browser, for a phone
+```
+
+Nothing in derivation or scoring reads geometry — no coordinates, no room
+shapes, no wall positions, only room types, areas, the adjacency graph and the
+window counts. So a survey compiles straight into the same `PassA`/`PassB`/
+`PassC` an image would have produced, and `fpa survey score` runs the identical
+scoring, null findings and report with **no model call anywhere in it**. The
+wizard, the checklist and the score all work with no credentials at all.
+
+`fpa survey check` is the part that earns the wizard over a form. It compiles
+the draft, scores it, and reports gaps as consequences rather than as empty
+fields — *"you have not said which bedroom is the master; without it the whole
+privacy section is dropped"* — while the visitor is still there to go and look.
+It exits non-zero when something is genuinely missing, so it works as a gate in
+a script.
+
+`fpa survey serve` (needs `pip install -e ".[web]"`) puts the identical
+walk-through in a browser, which is where it was always meant to be used —
+someone standing in a flat with a phone. It binds to all interfaces by default
+so the phone can reach it over the LAN, and it is server-rendered HTML with no
+build step: the browser does the Persian bidi that `survey/text.py` has to do by
+hand for the PNG.
+
+The flow itself did not change to allow that. `session.run` still asks a question
+and blocks for the answer, which a request/response cycle cannot do, so each
+visit runs on its own thread and `survey/web/sessions.py` passes answers to it
+through a pair of queues. The alternative — rewriting the flow as a state
+machine — would have meant a second copy of the question order, and a test in
+`tests/test_survey_web.py` runs one script through both frontends and requires
+the same draft out of each, precisely because that is how the two would drift.
+The draft is written to disk after every answer, so a closed tab loses the
+thread's position and none of the answers.
+
+`fpa survey render` draws the plan. That part is optional in every sense: it
+needs the extra dependencies (`pip install -e ".[render]"`, for Persian text
+shaping — this Pillow has no libraqm), and the score does not depend on it. The
+drawing is for the person, and for checking the analyser against itself: render
+a survey, run `fpa analyze` on the result, and the gap between the two scores is
+what a trip through an image costs. On the sample survey that is 82.6 direct
+against 73.6 through the image.
+
+The schematic cannot realise every adjacency, and a window whose room does not
+reach the envelope cannot be drawn at all. Both are reported rather than
+silently dropped — see `survey/layout.py`, which also documents why the layout
+protects a room's real proportions instead of maximising round-trip fidelity.
+
+---
+
+<div dir="rtl">
+
+# راهنمای فارسی
+
+این سرویس یک تصویر از پلان یک طبقه را می‌گیرد و یک گزارش ساختاریافته، امتیازدار
+و روایت‌شده **به فارسی** بیرون می‌دهد. همه‌ی خروجی‌های کاربرپسند — گزارش متنی،
+یافته‌ها، هشدارها و پیام‌های خطا — فارسی‌اند.
+
+## شروع سریع
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+export GEMINI_API_KEY=...        # کلید رایگان: https://aistudio.google.com/apikey
+
+fpa analyze plan.jpg --profile profiles/khanevar-irani.json
+```
+
+## وقتی پلانی در کار نیست
+
+بیشتر واحدهایی که آدم برای بازدید می‌رود یا اصلاً نقشه ندارند، یا نقشه‌ای دارند
+که کسی تحویل نمی‌دهد. `fpa survey` راه دیگر است: یک برداشت گام‌به‌گام که آدم
+عادی، بدون هیچ دانش معماری، **همان‌جا که ایستاده** پرش می‌کند.
+
+```sh
+fpa survey new --out visit.json          # ویزارد: اتاق به اتاق، همان‌طور که راه می‌روید
+fpa survey new --resume visit.json       # ادامه‌ی بازدید نیمه‌کاره
+fpa survey check visit.json              # چه چیزی جا مانده و نبودش چه چیزی را می‌کُشد
+fpa survey adjust visit.json             # اصلاح دستی چیدمان، وقتی شماتیک اتاقی را جای بد گذاشته
+fpa survey score visit.json              # گزارش کامل — بدون تصویر، بدون کلید
+fpa survey render visit.json --out plan.png --check
+
+fpa survey serve                         # همین ویزارد در مرورگر، برای گوشی
+```
+
+**کاربر هیچ چیزی نمی‌کشد.** جواب می‌دهد و ابزار می‌کشد. این ممکن است چون هیچ
+سیگنالی هندسه نمی‌خواند — نه مختصات، نه شکل اتاق، نه موقعیت دیوار؛ فقط نوع فضا،
+مساحت، گراف مجاورت و شمار بازشوها. پس برداشت مستقیم به همان
+`PassA`/`PassB`/`PassC` کامپایل می‌شود و `fpa survey score` **بدون حتی یک
+فراخوانی مدل** همان امتیازدهی و همان گزارش را می‌دهد. ویزارد، چک‌لیست و امتیاز،
+هیچ‌کدام کلید نمی‌خواهند.
+
+چند نکته که در طراحی ویزارد تعیین‌کننده بودند:
+
+- **فهرست نوع فضا بسته است.** چهار تمایز خطرناک (هال↔راهرو، پذیرایی↔نشیمن،
+  حمام↔سرویس، انباری↔کمد) هرکدام یک راهنمای کوتاه دارند، چون آدم عادی این‌ها را
+  به‌جای هم به کار می‌برد و اشتباه‌شان مستقیماً امتیاز را عوض می‌کند.
+- **«چطور وارد این فضا شدید؟»** یال گراف را با نوعش می‌سازد. تفکیک «درگاه بدون
+  در» از «اصلاً دیواری نبود» همان چیزی است که آشپزخانه‌ی اپن را می‌سازد.
+- **اتاق خواب اصلی قابل رد کردن نیست.** بدون آن `master_id` تهی می‌ماند، سه
+  سیگنال حریم هم‌زمان می‌میرند و کل دسته از گیت پوشش رد نمی‌شود.
+- **اندازه‌گیری چهار راه دارد** — قدم شمردن با کالیبراسیون قد، متر لیزری، تخمین
+  چشمی، و تقسیم متراژ آگهی. عدد توزیع‌شده هرگز بی‌سروصدا ثبت نمی‌شود: پیشنهاد
+  می‌شود و کاربر تأیید یا اصلاح می‌کند، و منشأ هر عدد در گزارش تبصره می‌گیرد.
+
+`fpa survey check` همان چیزی است که ویزارد را از یک فرم ساده جدا می‌کند: خلأها را
+به زبان **نتیجه** می‌گوید نه به زبان فیلد خالی — «نگفته‌اید کدام اتاق خواب اصلی
+است؛ بدون آن کل بخش حریم خصوصی امتیاز نمی‌گیرد» — آن هم وقتی کاربر هنوز داخل
+خانه است و می‌تواند برگردد و ببیند.
+
+`fpa survey serve` (با `pip install -e ".[web]"`) همان برداشت را در مرورگر اجرا
+می‌کند — همان‌جایی که از اول قرار بود استفاده شود: کسی که با گوشی داخل خانه
+ایستاده. به‌صورت پیش‌فرض روی همه‌ی رابط‌ها بالا می‌آید تا گوشی در شبکه‌ی محلی
+بتواند بازش کند، و HTML سمت سرور است بدون هیچ build step — مرورگر خودش کار
+دوجهته‌ی فارسی را انجام می‌دهد، همان کاری که برای PNG باید دستی انجام شود.
+
+منطق گام‌ها برای این عوض نشد. `session.run` هنوز می‌پرسد و منتظر می‌ماند، و
+چرخه‌ی request/response نمی‌تواند این‌طور بلاک کند؛ پس هر بازدید روی نخ خودش
+اجرا می‌شود و `survey/web/sessions.py` پاسخ‌ها را با دو صف به آن می‌رساند. راه
+دیگر — بازنویسی جریان به ماشین حالت — یعنی یک نسخه‌ی دوم از ترتیب پرسش‌ها، و
+یک تست در `tests/test_survey_web.py` همان اسکریپت را از هر دو فرانت‌اند می‌گذراند
+و انطباق کامل draft را الزام می‌کند، دقیقاً چون واگرایی از همان‌جا شروع می‌شود.
+draft بعد از هر پاسخ روی دیسک نوشته می‌شود، پس بستن تب موقعیت نخ را از بین
+می‌برد نه پاسخ‌ها را.
+
+`fpa survey render` نقشه را می‌کشد و از هر نظر اختیاری است: وابستگی جدا می‌خواهد
+(`pip install -e ".[render]"`، برای شکل‌دهی متن فارسی) و امتیاز به آن وابسته
+نیست. نقشه برای دیدن است، و برای سنجیدن خودِ آنالیزور: برداشت را رندر کنید،
+`fpa analyze` را روی خروجی بزنید، و فاصله‌ی دو امتیاز همان هزینه‌ی عبور از تصویر
+است — روی نمونه‌ی مخزن، ۸۲٫۶ مستقیم در برابر ۷۳٫۶ از راه تصویر.
+
+## چه چیزی «ایرانی» است
+
+فارسی بودن اینجا یک لایه‌ی ترجمه روی یک ابزار خارجی نیست؛ در خودِ schema، پارسر
+و قواعد امتیازدهی نشسته است:
+
+- **برچسب‌های فارسی.** جدول برچسب→نوع در `fa.PERSIAN_LABELS` است و همان جدول در
+  پرامپت پاس A تزریق می‌شود، تا مدل و کد یک واژه‌نامه داشته باشند. برچسب اصلی
+  دست‌نخورده و به فارسی در `label_verbatim` می‌ماند.
+- **تفکیک‌هایی که در پلان ایرانی معنا دارند.** «پذیرایی» از «نشیمن» جداست،
+  «سرویس بهداشتی» از «حمام»، «انباری» از «کمد»، و «بالکن» از «تراس». «هال» هم
+  نشیمن است، نه راهرو — راهروی گردش «راهرو» یا «کریدور» نوشته می‌شود.
+- **ابعاد فارسی.** ارقام فارسی و عربی، ممیز `٫`، واژه‌ی «در» به‌جای `×`، واحدهای
+  «متر / سانتی‌متر / میلی‌متر»، و متراژِ چاپ‌شده («۱۸ متر مربع») که به‌عنوان
+  مساحت نگه داشته می‌شود نه عرض. عدد بدون واحد از روی بزرگی‌اش خوانده می‌شود:
+  `۳۵۰ × ۴۲۰` یعنی سانتی‌متر، `۳۵۰۰ × ۴۲۰۰` یعنی میلی‌متر، و `۴٫۲۰ × ۳٫۵۰` یعنی
+  متر.
+- **مسیر مهمان (حریم).** از در ورودی تا پذیرایی، بدون عبور از فضای خصوصی. یک
+  سیگنال کامل زیر دسته‌ی حریم خصوصی.
+- **سرویس‌دهی آشپزخانه به پذیرایی.** فاصله‌ی کوتاه امتیاز می‌گیرد، عبور از فضای
+  خصوصی امتیاز منفی، و مسیرِ کاملاً باز (آشپزخانه → ناهارخوری → هال → پذیرایی)
+  به‌عنوان یک فضای پیوسته حساب می‌شود، نه سه گام راهرو.
+- **واحد شمالی/جنوبی.** سهم فضاهای اصلی با بازشوی رو به جنوب امتیاز می‌دهد. این
+  نتیجه کاملاً به فرض جهت وابسته است، و وقتی فلش شمال روی نقشه نباشد گزارش همان
+  جا این را می‌گوید و بررسی جهت واقعی — و قبله — را به‌عنوان کارِ لازم می‌نویسد.
+- **سرویس بهداشتی نیم‌واحد است.** در نسبت سرویس به اتاق خواب، یک توالت مستقل
+  ۰٫۵ شمرده می‌شود: مهمان را راه می‌اندازد ولی جای حمام را نمی‌گیرد.
+- **انباری** در سرانه‌ی فضای نگهداری، هم‌ارز کمد شمرده می‌شود.
+- **مهمان‌داری** یک زیرامتیاز مستقل است (`hosts_guests: "often"` در پروفایل)،
+  جدا از «ظرفیت مهمان شب‌مان»: پذیرایی مستقل، اندازه‌ی کافی برای یک جمع، سرویسی
+  که بدون رد شدن از اتاق خواب‌ها در دسترس باشد، و آشپزخانه‌ای که بشود از آن
+  پذیرایی کرد.
+
+## چه چیزی انگلیسی مانده و چرا
+
+- **پرامپت‌های استخراج** (پاس‌های A، B، C و غربالگری) انگلیسی‌اند. مقادیر enum
+  که این پاس‌ها تولید می‌کنند شناسه‌های انگلیسی‌اند، و یکی کردن زبانِ دستور با
+  زبانِ رونویسی همان چیزی است که باعث می‌شود مدل برچسبی را که گفته‌ایم «عیناً
+  کپی کن» ترجمه کند. واژگان فارسیِ لازم از `fa.py` به همان پرامپت تزریق می‌شود.
+  پرامپت روایت استثناست: چون خروجی‌اش نثر فارسی است، خودش هم فارسی نوشته شده.
+- **نام دستورها، پرچم‌ها و کلیدهای JSON** (`fpa analyze`، `--profile`،
+  `bedroom`، `daylit_ratio`) انگلیسی‌اند، چون رابط برنامه‌نویسی‌اند نه متن
+  کاربر.
+- **جدول خروجی `fpa eval`** انگلیسی مانده: ابزار توسعه است و ستون‌بندی
+  عرض‌ثابتش با متن فارسی به هم می‌ریزد.
+
+## اعتبارسنجی روایت، به فارسی
+
+همان قاعده‌ی سخت‌گیرانه سر جایش است: هر جمله‌ای که عددی داشته باشد که در داده‌ی
+استخراج‌شده نیست، حذف می‌شود. ارقام فارسی هم پیش از بررسی به لاتین نرمال می‌شوند،
+پس «۹۹٫۹» همان ادعای `99.9` است و از قلم نمی‌افتد. موضوع‌هایی که نقشه نمی‌تواند
+درباره‌شان حکم بدهد — تهویه، عایق‌بندی، صدا، سازه، ضوابط — اگر به شکل حکم نوشته
+شوند علامت می‌خورند؛ باید با «بررسی کنید» یا «از سازنده بپرسید» بیایند.
+
+</div>
 
 ---
 
@@ -247,24 +452,35 @@ producing a plausible-looking wrong number (`schemas.py`).
 an id A never issued are dropped rather than inventing a node, as are
 self-loops.
 
-**Type** — one of 18: `bedroom bathroom kitchen dining living closet pantry
-laundry foyer hall stair garage porch terrace utility office unlabelled other`.
-A room with no printed label is `unlabelled` with `label_verbatim: null`.
+**Type** — one of 22: `bedroom bathroom toilet kitchen dining living
+reception closet storage pantry laundry foyer hall stair garage porch terrace
+balcony utility office unlabelled other`. A room with no printed label is
+`unlabelled` with `label_verbatim: null`.
+
+Four of those exist because an Iranian plan draws them separately and the
+scoring rules below need them apart: `reception` (پذیرایی) beside `living`
+(نشیمن), `toilet` (سرویس بهداشتی) beside `bathroom` (حمام), `storage` (انباری)
+beside `closet` (کمد), and `balcony` (بالکن) beside `terrace`. Note that the
+Persian «هال» maps to `living`, not to `hall` — a circulation corridor is
+«راهرو». The full label→type table lives in `fa.PERSIAN_LABELS` and is injected
+into the Pass A prompt, so the model and the scorer classify a label the same
+way.
 
 **Zone** — the grouping most signals reason about:
 
 | Zone | Types |
 |---|---|
-| private | bedroom, bathroom, closet |
-| social | living, dining, kitchen |
-| service | laundry, garage, utility, pantry |
+| private | bedroom, bathroom, toilet, closet |
+| social | living, dining, kitchen, reception |
+| service | laundry, garage, utility, pantry, storage |
 | circulation | foyer, hall, stair |
 
-`office`, `porch`, `terrace`, `unlabelled` and `other` deliberately have **no**
-zone — they come out as `zone: null` and are invisible to zone-based signals.
+`office`, `porch`, `terrace`, `balcony`, `unlabelled` and `other` deliberately
+have **no** zone — they come out as `zone: null` and are invisible to zone-based
+signals.
 
-**Habitable** — `bedroom, kitchen, dining, living, office`. This set is the
-denominator of both daylight ratios.
+**Habitable** — `bedroom, kitchen, dining, living, reception, office`. This set
+is the denominator of all three daylight ratios.
 
 **Opening kinds** — `swing_door sliding_door pocket_door cased_opening
 open_boundary exterior_door`. Two subsets matter:
@@ -281,10 +497,11 @@ is never a door.
 Pass A's ids. Every query returns `None` rather than a number when the answer is
 genuinely unknown: a disconnected pair is not distance zero.
 
-**Master / primary bedroom** — a label containing "master", "primary" or
-"principal" wins; failing that, the largest bedroom by *printed* area; failing
-that, `None`. Every privacy signal keys off this, so guessing here would
-propagate widely — a `None` sends three of the six privacy signals unresolved.
+**Master / primary bedroom** — a label containing «مستر», «اصلی», «والدین»,
+"master", "primary" or "principal" wins; failing that, the largest bedroom by
+*printed* area; failing that, `None`. Every privacy signal keys off this, so
+guessing here would propagate widely — a `None` sends three of the seven privacy
+signals unresolved.
 
 **Split plan** — `passes_through_social(a, b)`: delete every social space from
 the graph and ask whether a route survives. If none does, every route must have
@@ -303,7 +520,17 @@ reaching one room.
 `open_boundary` edges, of size ≥ 2.
 
 **Convertible room** — has a door **and** ≥ 1 exterior opening **and** a printed
-area ≥ **7.0 m²** (75 sq ft) **and** is not currently a bedroom.
+area ≥ **7.0 m²** **and** is not currently a bedroom.
+
+**Guest route** (مسیر مهمان) — the shortest path from the front entry to the
+`reception` (or, failing one, the `living`). Whether it crosses a `private`
+space is the حریم question, and it is scored under privacy.
+
+**Serving path** (`signals.serving_path`) — the shortest kitchen→reception
+route, described by hop count, whether it crosses a private space, and whether
+*every* opening along it is an `open_boundary` or `cased_opening`. That last
+flag is why آشپزخانه → ناهارخوری → هال → پذیرایی scores as one continuous space
+rather than as three hops of corridor.
 
 **`source: "printed" | "absent"`** — the only two dimension provenances.
 "absent" covers both "nothing was printed" and "something was printed but could
@@ -334,11 +561,12 @@ empty**. Each null also records a human-readable reason in
 |---|---|---|
 | `daylit_ratio` | habitable spaces with `exterior_opening_count > 0` | habitable spaces |
 | `dual_aspect_ratio` | habitable spaces with openings on ≥ 2 distinct walls | habitable spaces |
+| `south_facing_ratio` | habitable spaces with an opening on the southern wall | habitable spaces |
 | `dimension_coverage` | spaces with `source == "printed"` | all spaces |
-| `storage_per_bedroom` | closets + spaces with a `wardrobe` fixture + pantries | bedrooms |
+| `storage_per_bedroom` | closets + `wardrobe` fixtures + pantries + انباری | bedrooms |
 | `circulation_ratio` | spaces whose zone is `circulation` | all spaces |
 | `bedroom_area_spread` | largest printed bedroom area | smallest printed bedroom area |
-| bathrooms per bedroom | bathroom count | bedroom count *(computed inside the adaptability signal)* |
+| bathrooms per bedroom | حمام count + ½ × سرویس count | bedroom count *(computed inside the adaptability signal)* |
 
 Three things worth being explicit about:
 
@@ -357,29 +585,40 @@ Three things worth being explicit about:
 is involved, and a golden test pins the format table.
 
 ```sh
-fpa parse-dim "12'-4\" X 13'-0\"" "3.75 x 4.0 m" "3750 × 4000" "TBD"
+fpa parse-dim "۳٫۵۰ در ۴٫۲۰ متر" "۳۵۰ × ۴۲۰" "۱۸ متر مربع" "نامفهوم"
 ```
 
 ```
-'12\'-4" X 13\'-0"'   -> width_mm=3759 length_mm=3962 area_sqm=14.89 source=printed
-'3.75 x 4.0 m'        -> width_mm=3750 length_mm=4000 area_sqm=15.0  source=printed
-'3750 × 4000'         -> width_mm=3750 length_mm=4000 area_sqm=15.0  source=printed
-'TBD'                 -> absent  (unrecognised dimension format 'TBD')
+'۳٫۵۰ در ۴٫۲۰ متر' ← عرض=3500mm طول=4200mm مساحت=14.7m² منبع=printed
+'۳۵۰ × ۴۲۰'        ← عرض=3500mm طول=4200mm مساحت=14.7m² منبع=printed
+'۱۸ متر مربع'      ← مساحت=18.0m² منبع=printed
+'نامفهوم'          ← خوانده نشد (قالب ابعاد 'نامفهوم' شناخته نشد)
 ```
 
 What it handles:
 
-- Feet and inches in the forms `12'-4"`, `12' 4"`, `12'`, `18"`, `12.33'`;
-  metric as `3.75 x 4.0 m`, `3750 × 4000`, and the tokens
+- **Persian and Arabic digits** (`۰۱۲۳۴۵۶۷۸۹`, `٠١٢٣٤٥٦٧٨٩`), the Persian
+  decimal `٫` and thousands `٬`, and `در` as a separator alongside `x × *`.
+- Persian unit tokens `متر سانتی‌متر سانتیمتر میلی‌متر میلیمتر م.م س.م م`, with
+  the ZWNJ inside them normalised away, plus the Latin
   `mm cm m ft in metres meters millimetres millimeters feet inches`.
+- **A printed متراژ is kept as an area, not read as a width.** `«۱۸ متر مربع»`,
+  `«مساحت: ۲۲ مترمربع»` and `«14.7 sqm»` yield `area_sqm` with both sides
+  `null` — Iranian plans often print a room's area instead of its two sides, and
+  reading 18 as a width would put an 18-metre wall in the data.
+- Feet and inches in the forms `12'-4"`, `12' 4"`, `12'`, `18"`, `12.33'`;
+  metric as `3.75 x 4.0 m`, `3750 × 4000`.
 - Typographic noise: primes and curly quotes, `× ✕ ✖`, en/em dashes and minus,
-  non-breaking spaces, parentheticals, and the hedges
-  `approx / about / circa / ca. / ~ / ±`.
+  non-breaking spaces, RTL/LTR marks, parentheticals, and the hedges
+  `approx / about / circa / ca. / حدود / تقریباً / ~ / ± / ≈`.
 - A unit written once at the end applies to both components — `3.75 x 4.0 m` is
   two metric numbers, not one.
-- A **bare unitless number is read as millimetres only at ≥ 100**. Below that no
-  real room is being described, so guessing would be worse than admitting we do
-  not know.
+- **A bare unitless number is read by magnitude**: below 100 it is refused, from
+  100 to 999 it is centimetres (`۳۵۰ × ۴۲۰` → 3.5 × 4.2 m — no room is 350 mm
+  across), and from 1000 up it is millimetres.
+- **A bare decimal from 1 to 30 is metres**, and one such component fixes the
+  unit for the whole string: `«۴٫۲۰ × ۳٫۵۰»` and `«۲٫۵ × ۳»` both parse as
+  metres.
 - **A single component is real data with no area**: `12' 4"` returns
   `width_mm=3759`, `length_mm=null`, `area_sqm=null`, `source="printed"`. Only a
   string with an `x` separator yields two dimensions.
@@ -414,11 +653,14 @@ is concrete:
 
 | Category | Signals | Minimum resolved to score |
 |---|---|---|
-| natural_light | 6 | 4 |
+| natural_light | 7 | 5 |
 | space_efficiency | 6 | 4 |
-| privacy | 6 | 4 |
-| layout_flow | 7 | 5 |
-| adaptability | 5 | 3 |
+| privacy | 7 | 5 |
+| layout_flow | 8 | 5 |
+| adaptability | 6 | 4 |
+
+The minimum is the first count that clears 0.60, not 60% rounded: 4 of 7 is
+0.571 and 4 of 8 is 0.5, so both fall short.
 
 ## Natural light
 
@@ -429,7 +671,10 @@ is concrete:
 | | 0.5 – 0.69 | 0 |
 | | < 0.5 | **−15** |
 | `dual_aspect_ratio` | ≥ 0.4 | **+8** |
-| `windowless_bathrooms` | each bathroom with no exterior opening | **−4**, floored at **−8** |
+| `south_facing_ratio` | ≥ 0.5 of habitable rooms open south | **+8** |
+| | 0 < r < 0.5 | 0 |
+| | none open south | **−8** |
+| `windowless_bathrooms` | each حمام **or** سرویس with no exterior opening | **−4**, floored at **−8** |
 | `windowless_kitchen` | any kitchen with no exterior opening | **−10** |
 | `open_social_zone_two_walls` | the open social zone draws light from ≥ 2 walls | **+6** |
 | `bedrooms_without_exterior_opening` | each such bedroom | **−8** *(no floor)* |
@@ -437,6 +682,11 @@ is concrete:
 The three room-count signals resolve to `0` when the level simply has no
 bathroom / kitchen / bedroom, and go **unresolved** when the rooms exist but
 Pass C returned no envelope data for any of them.
+
+`south_facing_ratio` is the واحد شمالی/جنوبی question — winter sun in Iran comes
+from the south, and it is the first thing a buyer asks. It leans entirely on the
+orientation assumption, so when no north arrow was drawn, the report says so on
+the same page.
 
 ## Space efficiency
 
@@ -466,10 +716,12 @@ score shows a cap, it is not base + deltas.
 | `master_to_nearest_bedroom_distance` | ≥ 3 hops | **+8** |
 | | = 2 hops | 0 |
 | | = 1 hop | **−10** |
-| `bathroom_door_onto_social` | each bathroom **door** onto living/dining | **−8** |
-| `bedroom_door_onto_social` | each bedroom **door** onto living/dining | **−6** |
+| `bathroom_door_onto_social` | each حمام/سرویس **door** onto living/dining/reception | **−8** |
+| `bedroom_door_onto_social` | each bedroom **door** onto living/dining/reception | **−6** |
 | `entry_sightline_to_private` | front entry has an unclosable opening onto a private space | **−8** |
-| `master_ensuite` | a bathroom opens off the master alone | **+6** |
+| `guest_route_privacy` | entry→پذیرایی without crossing a private space | **+10** |
+| | it crosses one | **−12** |
+| `master_ensuite` | a حمام or سرویس opens off the master alone | **+6** |
 
 Every privacy finding carries the caveat that **acoustic privacy is not
 assessable from a drawing** — performance depends on door and wall
@@ -482,10 +734,14 @@ construction, and none of that is drawn.
 | `kitchen_to_dining` | joined by `open_boundary` or `cased_opening` | **+10** |
 | | otherwise, distance ≥ 3 | **−10** |
 | | otherwise | 0 |
+| `kitchen_serves_reception` | ≤ 2 hops to the پذیرایی, no private space crossed | **+8** |
+| | further, but every opening on the route is open | **+5** |
+| | the route crosses a private space | **−8** |
+| | otherwise | **−6** |
 | `entry_buffered` | the front entry space is circulation (foyer/hall) | **+8** |
-| `entry_opens_into_living` | the front entry space is the living room | **−10** |
+| `entry_opens_into_living` | the front entry space is the نشیمن **or** the پذیرایی | **−10** |
 | `service_entry_to_kitchen` | garage or service entry ≤ 2 hops from a kitchen | **+8** |
-| `shared_bathroom_reachable` | some bathroom is reachable without crossing a bedroom | **+6** |
+| `shared_bathroom_reachable` | some حمام/سرویس is reachable without crossing a bedroom | **+6** |
 | | no bathroom is | **−12** |
 | `bedroom_pass_through_rooms` | each bedroom reached through another room | **−6** |
 | `laundry_placement` | laundry beside the bedrooms or the service entry | **+4** |
@@ -501,8 +757,14 @@ construction, and none of that is drawn.
 | | 0.35 – 0.74 | 0 |
 | | ≤ 0.34 | **−8** |
 | `open_social_zone` | ≥ 2 social spaces joined by `open_boundary` | **+6** |
-| `covered_outdoor_space` | a porch or terrace ≥ 12 m² | **+6** |
+| `reception_and_living_separate` | the plan draws both a پذیرایی and a نشیمن | **+6** |
+| `covered_outdoor_space` | a porch, terrace or بالکن ≥ 6 m² | **+6** |
 | `bedroom_count` | ≥ 3 | **+5** |
+
+`bathrooms_per_bedroom` counts a سرویس بهداشتی as **half** a bathroom: a
+separate toilet serves a guest but does not replace a حمام, so neither ignoring
+it nor counting it whole is right. The outdoor threshold is 6 m² rather than the
+spec's 12, because an apartment بالکن is usable well below that.
 
 ## Overall livability
 
@@ -514,24 +776,31 @@ fed the mean.
 
 | Range | Band |
 |---|---|
-| ≥ 82 | Strong |
-| 68 – 81 | Solid |
-| 55 – 67 | Mixed |
-| < 55 | Compromised |
+| ≥ 82 | قوی |
+| 68 – 81 | خوب |
+| 55 – 67 | متوسط |
+| < 55 | ضعیف |
 
 ## Reading a score backwards
 
 The `signals` array is the audit trail: `65 + Σ (resolved deltas)`, clamped to
-30–95, then capped, reproduces the category score. A real example from a plan
-with no envelope data on its bedrooms:
+30–95, then capped, reproduces the category score. Taking the shipped test
+fixture (`tests/fixtures/synthetic_plan.py`) and stripping every exterior
+opening from it — a plan where Pass C found walls but no windows:
 
 ```
-natural_light   65 − 15 − 8 − 10 − 24  =  8  →  clamped to 30.0
-                     │    │    │    └── 3 bedrooms without an exterior opening
-                     │    │    └─────── windowless kitchen
-                     │    └──────────── 4 windowless bathrooms, floored at −8
-                     └───────────────── daylit_ratio 0.167
+natural_light   65 − 15 − 8 − 8 − 10 − 24  =  0  →  clamped to 30.0
+                     │    │   │    │    └── 3 bedrooms without an exterior opening
+                     │    │   │    └─────── windowless kitchen
+                     │    │   └──────────── 2 windowless bathrooms, floored at −8
+                     │    └──────────────── no habitable room faces south
+                     └───────────────────── daylit_ratio 0.0
 ```
+
+Note that coverage is still 1.0 here: every signal *resolved*, and each answered
+"no". That is the distinction the gate exists to hold — this plan scored badly,
+it was not un-scoreable. The fixture as shipped scores 79.0 on the same
+category, which `test_golden_scores` pins.
 
 ## Where the implementation had to decide
 
@@ -567,21 +836,27 @@ sub-scores that only exist when the household asked for them.
   "works_from_home": "sometimes | always | never",
   "cooking": "daily | occasional | rare",
   "hosts_overnight": "often | rarely | never",
+  "hosts_guests": "often | sometimes | rarely",
   "step_free_required": false,
   "aging_in_place": false
 }
 ```
 
-Two examples ship: `profiles/example.json` (couple, young child, cooks daily,
-hosts often) and `profiles/accessible.json` (step-free and aging in place).
-Defaults are `adults: 1`, no children, `never`, `occasional`, `never`, `false`,
-`false`.
+`hosts_guests` is مهمان‌داری — hosting that does not involve an overnight stay,
+which is the common case in an Iranian household and asks different things of a
+plan than a guest bedroom does.
+
+Three examples ship: `profiles/example.json` (couple, young child, cooks daily,
+hosts often), `profiles/accessible.json` (step-free and aging in place), and
+`profiles/khanevar-irani.json` (two children, works from home, cooks daily,
+hosts guests weekly). Defaults are `adults: 1`, no children, `never`,
+`occasional`, `never`, `sometimes`, `false`, `false`.
 
 ## Weights
 
-Four flags are derived from the profile: `children_present` (any child at all),
-`wfh_always` (`works_from_home == "always"`), `hosts_often`, and
-`step_free_required`.
+Five flags are derived from the profile: `children_present` (any child at all),
+`wfh_always` (`works_from_home == "always"`), `hosts_often`, `guests_often`
+(`hosts_guests == "often"`), and `step_free_required`.
 
 | Flag | Natural light | Space eff. | Privacy | Layout flow | Adaptability |
 |---|---|---|---|---|---|
@@ -589,7 +864,13 @@ Four flags are derived from the profile: `children_present` (any child at all),
 | children_present | 0.8 | 1.2 | 1.0 | 1.3 | 1.1 |
 | wfh_always | 1.3 | 1.0 | 1.4 | 0.9 | 1.2 |
 | hosts_often | 0.9 | 1.1 | 1.2 | 1.3 | 1.2 |
+| guests_often | 1.0 | 1.0 | 1.15 | 1.15 | 1.0 |
 | step_free_required | 0.8 | 1.0 | 0.8 | 1.5 | 1.0 |
+
+`guests_often` is deliberately the mildest row in the table. It can combine with
+`hosts_often`, and a test sweeps every flag combination against the 30–95
+category clamp to prove the pair cannot multiply their way past the ±15
+divergence guard below.
 
 **Active flags multiply.** Children plus WFH-always gives natural light
 `0.8 × 1.3 = 1.04` and layout flow `1.3 × 0.9 = 1.17`. Results are rounded to 4
@@ -619,8 +900,9 @@ Each is its own 0–100 rule set, surfaced only when its flag is on.
 |---|---|---|
 | `child_safety` | a child in band `0-8` | stairs present −20, level changes −10 each, an outdoor space at a level change −10, a child bedroom ≥ 4 hops from the master −8 |
 | `work_from_home` | `works_from_home ≠ never` | a convertible room with a door **and** a window +25, with a door but no window +10, no candidate −20; best candidate reachable only through an exterior door −15 |
-| `kitchen_and_daily_meals` | `cooking == "daily"` | kitchen ≥ 12 m² +10, island +8, pantry +10, open to dining +8, no exterior opening −12; no kitchen drawn at all scores **0** |
-| `guest_capacity` | `hosts_overnight == "often"` | a spare bedroom +20, a second bathroom +15, a spare bedroom in the opposite wing from the master +8 |
+| `kitchen_and_daily_meals` | `cooking == "daily"` | kitchen ≥ 12 m² +10, island +8, an آبدارخانه **or** انباری +10, open to dining +8, no exterior opening −12; no kitchen drawn at all scores **0** |
+| `guest_capacity` | `hosts_overnight == "often"` | a spare bedroom +20, a second حمام/سرویس +15, a spare bedroom in the opposite wing from the master +8 |
+| `guest_hosting` | `hosts_guests == "often"` | a پذیرایی separate from the نشیمن +15, its area ≥ 20 m² +10, a سرویس reachable from it without crossing a bedroom +12, a kitchen that can serve it +10, the guest route crossing a private space −15 |
 | `step_free_access` | `step_free_required` **or** `aging_in_place` | any internal stair −25, all habitable spaces on one level +15, each stepped entry −10 |
 
 "Spare" bedrooms are those beyond the master plus one per child.
@@ -647,7 +929,8 @@ priority = weight(category) × (100 − score) × severity
 household said that axis matters to them, so a profile-specific finding outranks
 a general one at an equal gap. Sub-scores are ranked under the category named in
 `SUBSCORE_CATEGORY` (child safety, kitchen and step-free under layout flow; work
-from home and guest capacity under adaptability). Gated categories are excluded.
+from home and guest capacity under adaptability; guest hosting under privacy).
+Gated categories are excluded.
 The top 3 are reported.
 
 The text of a priority is drawn from a sub-score's `concerns`, never its
@@ -697,11 +980,12 @@ judged.
   `dimension {width_mm, length_mm, area_sqm, source}`, `exterior_walls[]`,
   `exterior_opening_count`, `exterior_opening_walls[]`, `fixtures[]`,
   `has_door`, `is_habitable`.
-- rates: `daylit_ratio`, `dual_aspect_ratio`, `dimension_coverage`,
-  `storage_per_bedroom`, `circulation_ratio`, `bedroom_area_spread` — each
-  `null` when its denominator was empty.
-- ids: `habitable_ids`, `bedroom_ids`, `bathroom_ids`, `convertible_room_ids`,
-  `open_social_group_ids`, `dead_end_corridor_ids`, `master_id`.
+- rates: `daylit_ratio`, `dual_aspect_ratio`, `south_facing_ratio`,
+  `dimension_coverage`, `storage_per_bedroom`, `circulation_ratio`,
+  `bedroom_area_spread` — each `null` when its denominator was empty.
+- ids: `habitable_ids`, `bedroom_ids`, `bathroom_ids`, `toilet_ids`,
+  `reception_ids`, `convertible_room_ids`, `open_social_group_ids`,
+  `dead_end_corridor_ids`, `master_id`.
 - areas: `smallest_bedroom_sqm`, `largest_bedroom_sqm`.
 - `null_reasons`: a map from a null field's name to why it is null. This is the
   field to read first when a score is missing.
@@ -748,22 +1032,27 @@ comes back as it was written.
 
 `--format text` (the default) renders, in this order:
 
-1. `Overall livability: <score> (<band>)` — or a plain sentence when every
+1. `امتیاز کلی زیست‌پذیری: <score> (<band>)` — or a plain sentence when every
    category was gated out.
-2. `Image: <long edge>px · sha <first 12>`
-3. **Categories** — score, coverage as a percentage, and `[capped at 75]` where
-   it applies. A gated category prints `—  insufficient data (coverage 50%)`.
-4. **Household fit** (only with `--profile`) — weighted score and band, a `⚠`
+2. `تصویر: ضلع بزرگ <long edge> پیکسل · sha <first 12>`
+3. **دسته‌ها** — score, coverage as a percentage, and `[سقف‌خورده در ۷۵]` where
+   it applies. A gated category prints `— داده‌ی ناکافی (پوشش ۵۰٪)`.
+4. **تناسب با خانوار** (only with `--profile`) — weighted score and band, a `⚠`
    line if `rule_conflict` fired, then each sub-score with `·` findings and `!`
    caveats, then the numbered priorities.
-5. **What the drawing does not tell us** — every `null_findings` line.
-6. **Findings** — the narrative.
-7. **Validator** — only the sentences that were dropped, with the unsupported
+5. **آنچه نقشه به ما نمی‌گوید** — every `null_findings` line.
+6. **یافته‌ها** — the narrative.
+7. **اعتبارسنج** — only the sentences that were dropped, with the unsupported
    numbers named.
-8. **Cost and latency** — one row per pass, then a total. Omitted when no calls
+8. **هزینه و زمان** — one row per pass, then a total. Omitted when no calls
    were made this run.
-9. **Dimension parse failures**, if any.
+9. **ابعادی که خوانده نشد**, if any.
 10. The orientation assumption, always last.
+
+Numbers are rendered in Persian digits; the sha prefix and model ids are left in
+Latin so they stay copy-pasteable. There is no fixed-width column layout — a
+Persian glyph's display width is not its character count, so padding would skew
+every column.
 
 ## Things to know when reading a report
 
@@ -847,10 +1136,10 @@ Places where the spec did not settle something, and what was done:
    the worst achievable divergence is about 11.6 points, so this guard cannot
    currently fire — `test_spec_weight_table_cannot_trip_the_divergence_guard`
    pins that, and will fail if the weights are ever made more extreme.
-5. **Five space types have no zone.** The spec's zone map covers 13 of the 18
-   types; `office`, `porch`, `terrace`, `unlabelled` and `other` are left with
-   `zone: null` rather than being forced into a bucket. `office` is still
-   habitable, so it counts toward the daylight ratios.
+5. **Six space types have no zone.** The spec's zone map covers 16 of the 22
+   types; `office`, `porch`, `terrace`, `balcony`, `unlabelled` and `other` are
+   left with `zone: null` rather than being forced into a bucket. `office` is
+   still habitable, so it counts toward the daylight ratios.
 6. **Sub-scores are normalised against their own reachable range**, not scored
    from a fixed base. A rule set whose bonuses cannot reach 100 would otherwise
    always look like a problem and outrank a real fault elsewhere in the
@@ -866,6 +1155,19 @@ Places where the spec did not settle something, and what was done:
    here, so "we checked and it was unremarkable" is distinguishable from "we
    could not check" in the coverage count.
 
+10. **The Iranian departures.** The spec is locale-neutral; this
+    implementation is not. Four space types were added (`reception`, `toilet`,
+    `storage`, `balcony`), because an Iranian plan draws those separately and
+    collapsing them loses a real distinction. Four signals were added
+    (`south_facing_ratio`, `guest_route_privacy`, `kitchen_serves_reception`,
+    `reception_and_living_separate`) and one household sub-score
+    (`guest_hosting`, with its `hosts_guests` profile field and `guests_often`
+    weight row). `bathrooms_per_bedroom` counts a توالت as half a bathroom, and
+    the covered-outdoor threshold dropped from 12 m² to 6. The normalizer gained
+    Persian digits, Persian units, «در», and the printed-متراژ form. All
+    user-facing output is Persian. Each of these is documented next to the rule
+    it changes, and the spec file carries a pointer here.
+
 The eval harness lives at `floorplan_analysis/evalharness.py` rather than
 `eval/harness.py` so `fpa eval` works from any directory; `eval/` holds the label
 corpus.
@@ -876,7 +1178,7 @@ corpus.
 .venv/bin/pytest
 ```
 
-185 tests, all offline — no API key needed. Model calls go through a fake client
+217 tests, all offline — no API key needed. Model calls go through a fake client
 returning fixture JSON, and the OpenAI-compatible backend through an httpx mock
 transport, so the request bodies under test are the ones that would go out. The
 suite covers the normalizer format table, graph queries, derived fields, all
@@ -884,3 +1186,16 @@ five scorers, the coverage gate, household fit, the validator, ingest
 thresholds, the full pipeline including cache behaviour, and — for the provider
 layer — chain resolution, failover, the JSON-mode negotiation, and the whole
 pipeline run end to end against a non-Gemini provider.
+
+One test in `test_pipeline.py` guards a bug that actually happened rather than a
+hypothetical one: a report cached under an older schema used to crash `analyze`
+on its way out of the cache, instead of reading as a miss the way every other
+artifact does.
+
+`tests/test_persian.py` covers the Iranian path specifically, against a second
+fixture (`iranian_plan()`) with Persian labels, metric dimensions, a printed
+متراژ, a پذیرایی separate from the نشیمن, a سرویس separate from the حمام, an
+انباری and a بالکن: the Persian dimension formats, the label→type distinctions,
+the toilet-as-half-a-bathroom ratio, the guest-route and kitchen-serving
+signals, the مهمان‌داری sub-score, and the validator's handling of Persian
+digits and Persian unverifiable-topic phrasing.

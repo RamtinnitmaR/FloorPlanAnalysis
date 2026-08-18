@@ -60,7 +60,7 @@ def test_ingest_rejects_a_small_image_before_any_model_call(tmp_path):
     path = _write(tmp_path, (800, 600))
     with pytest.raises(IngestRejection) as excinfo:
         ingest(path)
-    assert "too low-resolution" in str(excinfo.value)
+    assert "کیفیت تصویر" in str(excinfo.value)
 
 
 def test_ingest_hashes_the_original_bytes(tmp_path):

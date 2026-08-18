@@ -50,3 +50,52 @@ def plan():
         env('s10',[],[]), env('s11',['north'],[]), env('s12',[],[]), env('s13',[],[],['wardrobe']),
         env('s14',['east'],[('east',1)],['desk'])])
     return a, b, c
+
+
+def iranian_plan():
+    """آپارتمان سه‌خوابه‌ی ایرانی: برچسب فارسی، ابعاد متری، پذیرایی جدا از نشیمن.
+
+    Everything a Persian plan brings that the imperial fixture above does not:
+    Persian labels and digits, «در» as the separator, a متراژ printed instead of
+    two sides (s08), a سرویس بهداشتی separate from the حمام, an انباری, and a
+    بالکن. The guest route runs ورودی → پذیرایی without touching a bedroom.
+    """
+    a = PassA(plan=PlanInfo(level='main', unit_system='metric',
+        printed_overall_dimensions=['۱۲٫۵۰ متر', '۹٫۸۰ متر'],
+        stated_total_area=StatedArea(text='۱۲۲ متر مربع', value_sqm=122.0),
+        north_arrow_present=True, label_legibility='high'),
+      spaces=[
+        sp('s01','bedroom','۳٫۸۰ در ۴٫۲۰', label='اتاق خواب مستر'),
+        sp('s02','bedroom','۳٫۲۰ در ۳٫۵۰', label='اتاق خواب'),
+        sp('s03','bedroom','۳٫۰۰ در ۳٫۴۰', label='اتاق خواب'),
+        sp('s04','bathroom','۲٫۲۰ در ۱٫۸۰', label='حمام'),
+        sp('s05','toilet','۱٫۵۰ در ۱٫۱۰', label='سرویس بهداشتی'),
+        sp('s06','kitchen','۳٫۶۰ در ۳٫۲۰', label='آشپزخانه'),
+        sp('s07','dining','۳٫۰۰ در ۳٫۰۰', label='ناهارخوری'),
+        sp('s08','reception','۲۸ متر مربع', label='پذیرایی'),
+        sp('s09','living','۴٫۲۰ در ۳٫۸۰', label='هال'),
+        sp('s10','foyer','۲٫۰۰ در ۱٫۶۰', label='ورودی'),
+        sp('s11','hall','۴٫۵۰ در ۱٫۲۰', label='راهرو'),
+        sp('s12','storage','۱٫۸۰ در ۱٫۲۰', label='انباری'),
+        sp('s13','balcony','۳٫۰۰ در ۱٫۶۰', label='بالکن'),
+        sp('s14','closet','۱٫۶۰ در ۰٫۹۰', label='کمد دیواری'),
+      ])
+    b = PassB(openings=[
+        op('s10','s08','cased_opening'), op('s08','s09','open_boundary'),
+        op('s09','s07','open_boundary'), op('s07','s06','cased_opening'),
+        op('s10','s05','swing_door'), op('s09','s11','cased_opening'),
+        op('s11','s01','swing_door'), op('s11','s02','swing_door'),
+        op('s11','s03','swing_door'), op('s11','s04','swing_door'),
+        op('s01','s14','swing_door'), op('s06','s12','swing_door'),
+        op('s08','s13','sliding_door')],
+      exterior_entries=[ExteriorEntry(space_id='s10', role='front'),
+                        ExteriorEntry(space_id='s13', role='outdoor')],
+      stairs=[], level_changes=[])
+    c = PassC(spaces=[
+        env('s01',['south','west'],[('south',2)]), env('s02',['south'],[('south',1)]),
+        env('s03',['west'],[('west',1)]), env('s04',[],[]),
+        env('s05',[],[]), env('s06',['north'],[('north',1)],['island']),
+        env('s07',['north'],[('north',1)]), env('s08',['south','east'],[('south',2),('east',1)]),
+        env('s09',['east'],[('east',1)]), env('s10',[],[]), env('s11',[],[]),
+        env('s12',[],[]), env('s13',['south'],[('south',1)]), env('s14',[],[],['wardrobe'])])
+    return a, b, c

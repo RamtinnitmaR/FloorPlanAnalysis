@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "floorplan-analysis"
 version = "0.1.0"
-description = "Floor plan extraction, scoring, and reporting from a single raster plan image."
+description = "تحلیل پلان: استخراج، امتیازدهی و گزارش فارسی از یک تصویر پلان."
 requires-python = ">=3.11"
 dependencies = [
     # 2.17 is the floor for `client.interactions`; earlier releases only expose
@@ -22,6 +22,27 @@ dependencies = [
 dev = [
     "pytest>=8.0",
 ]
+# Only `fpa survey render` needs these. This Pillow is built without libraqm, so
+# its text engine draws Persian as disconnected letters running left to right;
+# these two do the joining and the bidirectional reordering before anything is
+# drawn. Surveying, checking and scoring a draft all work without them.
+#
+# python-bidi is LGPL-3.0. That is fine for a hosted service, which distributes
+# nothing, but if this is ever shipped as a packaged application the licence
+# text has to travel with it and the library has to stay replaceable.
+render = [
+    "arabic-reshaper>=3.0",
+    "python-bidi>=0.4",
+]
+# `fpa survey serve` only. Server-rendered HTML, so no build step and no npm —
+# the browser does the Persian bidi that `survey/text.py` has to do by hand for
+# the PNG. All permissive licences (MIT / BSD / Apache-2.0).
+web = [
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.9",
+]
 
 [project.scripts]
 fpa = "floorplan_analysis.cli:main"
@@ -29,5 +50,11 @@ fpa = "floorplan_analysis.cli:main"
 [tool.setuptools.packages.find]
 include = ["floorplan_analysis*"]
 
+[tool.setuptools.package-data]
+floorplan_analysis = ["survey/web/templates/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "live_provider: keeps the ambient provider keys; calls a real model",
+]

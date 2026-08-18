@@ -65,7 +65,7 @@ class ModelRefusal(ExtractionError):
         self.category = category
         self.explanation = explanation
         super().__init__(
-            f"model declined the request (category={category}): {explanation}"
+            f"مدل درخواست را رد کرد (دسته={category}): {explanation}"
         )
 
 
@@ -85,14 +85,14 @@ def ensure_credentials(chain: list[Provider] | None = None) -> None:
     listed = list(chain) + [p for p in providers.PROVIDERS.values() if p not in chain]
     lines = "\n".join(f"  {p.name:<11} {p.key_env[0]:<20} {p.signup}" for p in listed)
     raise MissingCredentials(
-        "no model credentials found. Set any one of these — all three have a "
-        f"free tier:\n{lines}\n"
-        "Set several and the pipeline chains them, moving to the next key when "
-        "one runs out of quota; FPA_PROVIDERS=gemini,groq fixes the order and "
-        "`fpa providers` shows what is resolved.\n"
-        "Everything downstream of extraction still works without a key: "
-        "`fpa rescore <sha> --no-narrative` re-scores from cached extraction, "
-        "and `fpa parse-dim` needs no credentials at all."
+        "هیچ کلید مدلی پیدا نشد. یکی از این‌ها را تنظیم کنید — هر سه سطح رایگان "
+        f"دارند:\n{lines}\n"
+        "اگر چند کلید تنظیم کنید، پایپ‌لاین آن‌ها را زنجیره می‌کند و با تمام شدن "
+        "سهمیه‌ی یکی سراغ بعدی می‌رود؛ FPA_PROVIDERS=gemini,groq ترتیب را ثابت "
+        "می‌کند و `fpa providers` نشان می‌دهد چه چیزی حل شده است.\n"
+        "هر چه بعد از استخراج می‌آید بدون کلید هم کار می‌کند: "
+        "`fpa rescore <sha> --no-narrative` از روی استخراج کش‌شده دوباره امتیاز "
+        "می‌دهد، و `fpa parse-dim` اصلاً به کلید نیاز ندارد."
     )
 
 
@@ -198,7 +198,7 @@ class ExtractionClient:
         effort = effort or config.ROLE_EFFORT[role]
         if effort not in config.EFFORT_LEVELS:
             raise ExtractionError(
-                f"pass {name!r} asked for effort {effort!r}; valid levels are "
+                f"پاس {name!r} سطح تلاش {effort!r} خواست؛ سطح‌های معتبر: "
                 f"{', '.join(sorted(config.EFFORT_LEVELS))}"
             )
 
@@ -243,9 +243,9 @@ class ExtractionClient:
                 # next one in the chain, with more room, would not — so this is
                 # worth a different key rather than an immediate failure.
                 error = ExtractionError(
-                    f"pass {name!r} hit the {request.max_tokens}-token ceiling "
-                    f"on {provider.name} before finishing; raise config.MAX_TOKENS "
-                    f"or lower the effort level"
+                    f"پاس {name!r} روی {provider.name} پیش از تمام شدن به سقف "
+                    f"{request.max_tokens} توکن خورد؛ config.MAX_TOKENS را بالا ببرید "
+                    f"یا سطح تلاش را کم کنید"
                 )
                 if last:
                     raise error
@@ -256,8 +256,8 @@ class ExtractionClient:
                     ModelRefusal(reply.error_code, reply.error_message)
                     if refusal
                     else ExtractionError(
-                        f"pass {name!r} ended with status {reply.status!r} on "
-                        f"{provider.name}"
+                        f"پاس {name!r} روی {provider.name} با وضعیت {reply.status!r} "
+                        f"تمام شد"
                         + (f": {reply.error_message}" if reply.error_message else "")
                     )
                 )
@@ -267,7 +267,7 @@ class ExtractionClient:
 
             if not reply.text:
                 error = ExtractionError(
-                    f"pass {name!r} returned no text output from {provider.name}"
+                    f"پاس {name!r} از {provider.name} هیچ خروجی متنی برنگرداند"
                 )
                 if last:
                     raise error
@@ -327,8 +327,7 @@ class ExtractionClient:
                 # The server promised this shape. A second attempt would only
                 # buy a second identical failure.
                 raise ExtractionError(
-                    f"pass {name!r} returned output that does not match its "
-                    f"schema: {exc}"
+                    f"خروجی پاس {name!r} با schema‌ش نمی‌خواند: {exc}"
                 ) from exc
 
             repaired, _ = self._request(
@@ -345,8 +344,7 @@ class ExtractionClient:
                 return _parse(repaired, output_model)
             except (json.JSONDecodeError, ValidationError) as retry_exc:
                 raise ExtractionError(
-                    f"pass {name!r} returned output that does not match its "
-                    f"schema, twice: {retry_exc}"
+                    f"خروجی پاس {name!r} دو بار با schema‌ش نخواند: {retry_exc}"
                 ) from retry_exc
 
     def call_text(

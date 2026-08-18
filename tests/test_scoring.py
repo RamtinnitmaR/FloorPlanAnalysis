@@ -30,8 +30,8 @@ def test_golden_scores(scores):
     """Pins the deltas. A change here means a scoring rule changed."""
     assert scores["natural_light"].score == 79.0
     assert scores["space_efficiency"].score == 67.0
-    assert scores["privacy"].score == 94.0
-    assert scores["layout_flow"].score == 89.0
+    assert scores["privacy"].score == 95.0
+    assert scores["layout_flow"].score == 95.0
     assert scores["adaptability"].score == 88.0
 
 
@@ -44,13 +44,13 @@ def test_overall_is_mean_of_scored_categories(scores):
     result = overall(list(scores.values()))
     expected = sum(c.score for c in scores.values()) / len(scores)
     assert result.score == pytest.approx(round(expected, 1))
-    assert result.band == "Strong"
+    assert result.band == "قوی"
 
 
 @pytest.mark.parametrize(
     ("score", "band"),
-    [(95.0, "Strong"), (82.0, "Strong"), (81.9, "Solid"), (68.0, "Solid"),
-     (67.9, "Mixed"), (55.0, "Mixed"), (54.9, "Compromised"), (30.0, "Compromised")],
+    [(95.0, "قوی"), (82.0, "قوی"), (81.9, "خوب"), (68.0, "خوب"),
+     (67.9, "متوسط"), (55.0, "متوسط"), (54.9, "ضعیف"), (30.0, "ضعیف")],
 )
 def test_band_boundaries(score, band):
     assert band_for(score) == band

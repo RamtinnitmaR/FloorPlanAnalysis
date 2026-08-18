@@ -99,3 +99,36 @@ def test_failure_log_records_only_real_failures():
     log.parse("smudged", "s03")
     assert len(log.failures) == 1
     assert "s03" in log.failures[0]
+
+
+# --- OCR confusing the decimal separator with a comma ------------------------
+
+
+@pytest.mark.parametrize(
+    "text,width,length",
+    [
+        ("۳،۲۰ در ۳،۵۰", 3200, 3500),   # Persian comma misread for «٫»
+        ("3,20 x 3,50", 3200, 3500),     # the same after digit normalisation
+        ("۴،۵ در ۱،۲", 4500, 1200),      # one decimal place
+    ],
+)
+def test_a_comma_between_digits_reads_as_a_decimal_point(text, width, length):
+    """«٫» and «،» are nearly the same glyph and OCR swaps them constantly.
+
+    A real extraction pass returned «۳،۲۰ در ۳،۵۰» for a sheet printed with the
+    proper separator, and every dimension on it failed to parse.
+    """
+    dimension = parse_dimension(text)
+    assert dimension.source == "printed"
+    assert (dimension.width_mm, dimension.length_mm) == (width, length)
+
+
+def test_thousands_grouping_is_not_a_decimal_point():
+    """«۱،۲۰۰» is 1200mm, not 1.2mm — three digits after the comma decides it."""
+    dimension = parse_dimension("۱،۲۰۰ در ۲،۴۰۰")
+    assert (dimension.width_mm, dimension.length_mm) == (1200, 2400)
+
+
+def test_a_comma_outside_a_number_is_left_alone():
+    """`fa.join` separates lists with «، », which must not become a decimal."""
+    assert parse_dimension("۳٫۰۰، ۴٫۰۰، ۵٫۰۰").source == "absent"

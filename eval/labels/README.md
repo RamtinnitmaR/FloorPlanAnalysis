@@ -35,6 +35,34 @@ to build.
 - Adjacency means a person can walk directly between the two rooms — a door, a
   cased opening, or an open boundary. It does not mean "shares a wall".
 
+## Labelling a Persian plan
+
+The same rule — transcribe, do not interpret — with four distinctions the
+scoring rules depend on. Getting these wrong makes the extractor look wrong when
+it was right:
+
+| On the drawing | `type` | Not |
+|---|---|---|
+| پذیرایی | `reception` | `living` |
+| هال، نشیمن | `living` | `hall` — the Persian «هال» is a living space |
+| راهرو، کریدور | `hall` | — |
+| سرویس بهداشتی، توالت، دستشویی | `toilet` | `bathroom` |
+| حمام | `bathroom` | — |
+| انباری | `storage` | `closet` |
+| کمد دیواری | `closet` | — |
+| بالکن | `balcony` | `terrace` |
+
+- Keep Persian digits in `dimension_text` exactly as printed: `«۳٫۵۰ در ۴٫۲۰»`,
+  not `3.50 x 4.20`. `dimension_exact_match` compares the string the extractor
+  returned against the string you wrote, so normalising one side of that
+  comparison scores correct extractions as misses.
+- A printed متراژ is a dimension string too: record `«۲۸ متر مربع»` as it
+  appears. The normalizer keeps it as an area with no sides.
+- `label` is the Persian text as printed. Do not transliterate.
+
+`example-plan-fa.json` is the worked Persian example, matching the
+`iranian_plan()` fixture the test suite scores against.
+
 ## Running
 
 ```sh

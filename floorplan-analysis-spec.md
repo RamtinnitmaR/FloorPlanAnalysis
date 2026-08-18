@@ -2,6 +2,18 @@
 
 Target input: a single JPEG of one floor level. No vector data, no guaranteed scale.
 
+> **This spec is the original, locale-neutral one, kept as written.** The
+> implementation targets Iranian plans and Persian-speaking readers, and departs
+> from the spec in the places where that matters: four extra space types
+> (`reception`, `toilet`, `storage`, `balcony`), four extra signals
+> (`south_facing_ratio`, `guest_route_privacy`, `kitchen_serves_reception`,
+> `reception_and_living_separate`), one extra household sub-score
+> (`guest_hosting`) with its `hosts_guests` profile field and `guests_often`
+> weight row, a توالت counted as half a bathroom in `bathrooms_per_bedroom`, a
+> covered-outdoor threshold of 6 m² instead of 12, Persian digit and unit
+> handling in the normalizer, and Persian output throughout. Each departure is
+> documented in the README, next to the rule it changes.
+
 ---
 
 ## 0. Ingest preconditions

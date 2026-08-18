@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .fa import MASTER_LABEL_HINTS
 from .graph import SpaceGraph
 from .normalize import DimensionLog
 from .schemas import (
@@ -24,7 +25,7 @@ from .schemas import (
     SpaceEnvelope,
 )
 
-CONVERTIBLE_MIN_SQM = 7.0  # 75 sq ft
+CONVERTIBLE_MIN_SQM = 7.0  # ~۷ مترمربع: کف فضایی که بشود کاربری‌اش را عوض کرد
 
 
 @dataclass
@@ -62,15 +63,16 @@ def _ratio(numerator: int, denominator: int) -> float | None:
 def _pick_master(bedrooms: list[SpaceDerived]) -> str | None:
     """Which bedroom is the primary one.
 
-    Prefer the printed label — a plan that says MASTER SUITE has told us. Fall
-    back to the largest by printed area. Return None rather than guessing when
-    neither signal exists, since every privacy signal keys off this.
+    Prefer the printed label — a plan that says «اتاق خواب مستر» or MASTER SUITE
+    has told us. Fall back to the largest by printed area. Return None rather
+    than guessing when neither signal exists, since every privacy signal keys
+    off this.
     """
     if not bedrooms:
         return None
     for space in bedrooms:
         label = (space.label_verbatim or "").lower()
-        if "master" in label or "primary" in label or "principal" in label:
+        if any(hint in label for hint in MASTER_LABEL_HINTS):
             return space.id
     sized = [s for s in bedrooms if s.dimension.area_sqm is not None]
     if not sized:
@@ -148,14 +150,20 @@ def build(
     habitable = [s for s in spaces if s.is_habitable]
     bedrooms = [s for s in spaces if s.type == "bedroom"]
     bathrooms = [s for s in spaces if s.type == "bathroom"]
+    toilets = [s for s in spaces if s.type == "toilet"]
+    receptions = [s for s in spaces if s.type == "reception"]
     circulation = [s for s in spaces if s.zone == "circulation"]
 
     if not habitable:
-        null_reasons["daylit_ratio"] = "no habitable spaces were identified"
-        null_reasons["dual_aspect_ratio"] = "no habitable spaces were identified"
+        null_reasons["daylit_ratio"] = "هیچ فضای قابل سکونتی شناسایی نشد"
+        null_reasons["dual_aspect_ratio"] = "هیچ فضای قابل سکونتی شناسایی نشد"
+        null_reasons["south_facing_ratio"] = "هیچ فضای قابل سکونتی شناسایی نشد"
     if not pass_c.spaces:
         null_reasons.setdefault(
-            "daylit_ratio", "no envelope data was extracted for any space"
+            "daylit_ratio", "برای هیچ فضایی داده‌ی پوسته‌ی بیرونی استخراج نشد"
+        )
+        null_reasons.setdefault(
+            "south_facing_ratio", "برای هیچ فضایی داده‌ی پوسته‌ی بیرونی استخراج نشد"
         )
 
     daylit_ratio = _ratio(
@@ -164,18 +172,28 @@ def build(
     dual_aspect_ratio = _ratio(
         sum(1 for s in habitable if len(s.exterior_opening_walls) >= 2), len(habitable)
     )
+    # «واحد جنوبی»: سهم فضاهای اصلی که بازشوی رو به جنوب دارند.
+    south_facing_ratio = (
+        _ratio(sum(1 for s in habitable if "south" in s.exterior_opening_walls), len(habitable))
+        if pass_c.spaces
+        else None
+    )
 
     printed = sum(1 for s in spaces if s.dimension.source == "printed")
     dimension_coverage = _ratio(printed, len(spaces))
     if not spaces:
-        null_reasons["dimension_coverage"] = "no spaces were identified"
+        null_reasons["dimension_coverage"] = "هیچ فضایی شناسایی نشد"
 
     wardrobes = sum(1 for s in spaces if "wardrobe" in s.fixtures)
     closets = sum(1 for s in spaces if s.type == "closet")
     pantries = sum(1 for s in spaces if s.type == "pantry")
-    storage_per_bedroom = _ratio(closets + wardrobes + pantries, len(bedrooms))
+    # انباری در خانه‌ی ایرانی جای اصلی نگهداری است و هم‌ارز کمد شمرده می‌شود.
+    storerooms = sum(1 for s in spaces if s.type == "storage")
+    storage_per_bedroom = _ratio(
+        closets + wardrobes + pantries + storerooms, len(bedrooms)
+    )
     if not bedrooms:
-        null_reasons["storage_per_bedroom"] = "no bedrooms were identified"
+        null_reasons["storage_per_bedroom"] = "هیچ اتاق خوابی شناسایی نشد"
 
     convertible = [
         s.id
@@ -194,15 +212,15 @@ def build(
     largest = max(bedroom_areas) if bedroom_areas else None
     spread = round(largest / smallest, 3) if smallest and largest and smallest > 0 else None
     if bedrooms and not bedroom_areas:
-        null_reasons["bedroom_areas"] = "no bedroom carried a printed dimension"
+        null_reasons["bedroom_areas"] = "هیچ اتاق خوابی ابعاد چاپ‌شده نداشت"
 
     circulation_ratio = _ratio(len(circulation), len(spaces))
 
     master_id = _pick_master(bedrooms)
     if bedrooms and master_id is None:
         null_reasons["master_id"] = (
-            "no bedroom is labelled as the primary one and none carried a printed "
-            "dimension to rank them by"
+            "هیچ اتاق خوابی به‌عنوان اتاق اصلی برچسب نخورده و هیچ‌کدام هم ابعاد "
+            "چاپ‌شده ندارند تا بر اساس مساحت مرتب شوند"
         )
 
     derived = Derived(
@@ -215,7 +233,10 @@ def build(
         convertible_room_ids=convertible,
         bedroom_ids=[s.id for s in bedrooms],
         bathroom_ids=[s.id for s in bathrooms],
+        toilet_ids=[s.id for s in toilets],
+        reception_ids=[s.id for s in receptions],
         circulation_ratio=circulation_ratio,
+        south_facing_ratio=south_facing_ratio,
         smallest_bedroom_sqm=smallest,
         largest_bedroom_sqm=largest,
         bedroom_area_spread=spread,

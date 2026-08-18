@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -21,6 +22,7 @@ from floorplan_analysis.extract.client import (
     gemini_schema,
 )
 from floorplan_analysis.extract.passes import PreflightRejection
+from floorplan_analysis.ingest import sha256_bytes
 from floorplan_analysis.pipeline import analyze, rescore
 from floorplan_analysis.schemas import BBox, PassA, Profile
 
@@ -122,7 +124,7 @@ def test_refusal_is_raised_before_content_is_read():
 
 def test_truncated_response_is_a_clear_error_not_a_parse_failure():
     client = ExtractionClient(TruncatingClient())
-    with pytest.raises(ExtractionError, match="token ceiling"):
+    with pytest.raises(ExtractionError, match="سقف"):
         client.call(name="t", system="s", content=[], output_model=PassA)
 
 
@@ -209,7 +211,7 @@ def test_a_request_error_that_is_not_a_rate_limit_is_not_retried(monkeypatch):
 
 def test_an_unknown_effort_level_is_caught_before_the_request():
     fake = FakeGemini()
-    with pytest.raises(ExtractionError, match="valid levels are"):
+    with pytest.raises(ExtractionError, match="سطح‌های معتبر"):
         ExtractionClient(fake).call(
             name="pass_a",
             system=prompts.PASS_A,
@@ -274,7 +276,7 @@ def test_analyze_produces_a_scored_report(image, cache):
     report = analyze(image, cache=cache, client=ExtractionClient(fake))
 
     assert report.overall.score is not None
-    assert report.overall.band == "Strong"
+    assert report.overall.band == "قوی"
     assert len(report.categories) == 5
     assert report.narrative == "Three bedrooms open off the hall."
     assert report.meta.passes  # cost/latency recorded
@@ -325,6 +327,20 @@ def test_cache_returns_an_identical_report_for_identical_bytes(image, cache):
     assert second_client.calls == []  # nothing was re-requested
 
 
+def test_a_report_cached_under_an_older_schema_is_a_miss_not_a_crash(image, cache):
+    """A schema change must not make `fpa analyze` fail on an old cache entry."""
+    report = analyze(image, cache=cache, client=ExtractionClient(FakeGemini()))
+    stale = json.loads(cache.path(report.sha256, "report").read_text())
+    del stale["derived"]["toilet_ids"]
+    cache.path(report.sha256, "report").write_text(json.dumps(stale))
+
+    fresh = FakeGemini()
+    again = analyze(image, cache=cache, client=ExtractionClient(fresh))
+    assert again.derived.toilet_ids == report.derived.toilet_ids
+    # Extraction was still cached, so only the narrative was re-requested.
+    assert fresh.prompts_used() == [prompts.NARRATIVE]
+
+
 def test_no_cache_forces_fresh_calls(image, cache):
     analyze(image, cache=cache, client=ExtractionClient(FakeGemini()))
     fresh = FakeGemini()
@@ -347,7 +363,7 @@ def test_rescore_accepts_a_sha_prefix(image, cache):
 
 
 def test_rescore_without_cached_extraction_is_a_clear_error(cache):
-    with pytest.raises(FileNotFoundError, match="no cached extraction"):
+    with pytest.raises(FileNotFoundError, match="استخراج کش‌شده‌ای"):
         rescore("deadbeef", cache=cache, with_narrative=False)
 
 
@@ -369,7 +385,7 @@ def test_non_floor_plan_is_rejected_before_extraction(image, cache):
     fake = FakeGemini(is_floor_plan=False)
     with pytest.raises(PreflightRejection) as excinfo:
         analyze(image, cache=cache, client=ExtractionClient(fake))
-    assert "not a labelled floor plan" in str(excinfo.value)
+    assert "پلان معماری برچسب‌خورده نیست" in str(excinfo.value)
     # Only the pre-flight call was made — no full extraction spend.
     assert fake.prompts_used() == [prompts.PREFLIGHT]
 
@@ -384,8 +400,8 @@ def test_null_findings_are_reported(image, cache):
     report = analyze(image, cache=cache, client=ExtractionClient(FakeGemini()))
     joined = " ".join(report.null_findings)
     # The synthetic plan has no north arrow and no printed total area.
-    assert "north arrow" in joined
-    assert "total floor area" in joined
+    assert "فلش شمال" in joined
+    assert "متراژ کل" in joined
 
 
 def test_validator_drops_hallucinated_numbers_from_the_narrative(image, cache):
@@ -402,3 +418,81 @@ def test_narrative_can_be_skipped_entirely(image, cache):
     report = analyze(image, cache=cache, client=ExtractionClient(fake), with_narrative=False)
     assert report.narrative is None
     assert prompts.NARRATIVE not in fake.prompts_used()
+
+# --- partial-cache resume ----------------------------------------------------
+
+
+class _FailsOn:
+    """Wraps the fake's interactions so one pass blows up like a spent quota."""
+
+    def __init__(self, inner, prefix: str) -> None:
+        self._inner = inner
+        self._prefix = prefix
+
+    def create(self, **kwargs):
+        if kwargs["system_instruction"].startswith(self._prefix):
+            raise RuntimeError("simulated quota exhaustion")
+        return self._inner.create(**kwargs)
+
+
+def test_a_failure_late_in_the_chain_keeps_what_was_already_paid_for(image, cache):
+    """A fourteen-room plan is seventeen model calls; losing pass B must not
+    discard the sixteen before it.
+
+    This bit for real: a Gemini free tier ran out of per-minute quota during
+    pass B and the whole run — preflight, pass A, and fourteen crop refinements
+    — was thrown away, because the chain only cached after all four passes had
+    returned.
+    """
+    fake = FakeGemini()
+    fake.interactions = _FailsOn(fake.interactions, prompts.PASS_B)
+
+    with pytest.raises(Exception):
+        analyze(image, cache=cache, client=ExtractionClient(fake), with_narrative=False)
+
+    sha = sha256_bytes(Path(image).read_bytes())
+    assert cache.has(sha, "preflight"), "preflight was discarded"
+    assert cache.has(sha, "pass_a"), "pass A and its crop refinements were discarded"
+    assert not cache.has(sha, "pass_b")
+
+
+def test_resuming_re_runs_only_the_passes_that_are_missing(image, cache):
+    fake = FakeGemini()
+    fake.interactions = _FailsOn(fake.interactions, prompts.PASS_C)
+    with pytest.raises(Exception):
+        analyze(image, cache=cache, client=ExtractionClient(fake), with_narrative=False)
+
+    resumed = FakeGemini()
+    report = analyze(
+        image, cache=cache, client=ExtractionClient(resumed), with_narrative=False
+    )
+
+    used = resumed.prompts_used()
+    # The expensive part: the full-page read and its fourteen crops are cached,
+    # so a resume must not touch either.
+    assert not any(p.startswith(prompts.PASS_A_REFINE) for p in used)
+    assert not any(
+        p.startswith(prompts.PASS_A) and not p.startswith(prompts.PASS_A_REFINE)
+        for p in used
+    )
+    assert [p for p in used if p.startswith(prompts.PASS_C)], "pass C never re-ran"
+    assert report.overall.score is not None
+
+
+def test_refinement_can_be_switched_off_to_fit_a_daily_quota(image, cache, monkeypatch):
+    """Fourteen crops is most of a run's cost, and all of a free tier's day.
+
+    Off by request only: on a photographed plan the crop pass is the biggest
+    accuracy lever there is, so the default stays on.
+    """
+    from floorplan_analysis import config
+
+    monkeypatch.setattr(config, "REFINE_ENABLED", False)
+    fake = FakeGemini()
+    report = analyze(image, cache=cache, client=ExtractionClient(fake), with_narrative=False)
+
+    used = fake.prompts_used()
+    assert not any(p.startswith(prompts.PASS_A_REFINE) for p in used)
+    # Preflight, pass A, pass B, pass C and nothing else.
+    assert len(used) == 4
+    assert report.overall.score is not None

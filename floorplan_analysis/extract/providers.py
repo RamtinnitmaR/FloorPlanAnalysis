@@ -170,7 +170,7 @@ def _lookup(name: str) -> Provider:
         return PROVIDERS[name.lower()]
     except KeyError:
         raise UnknownProvider(
-            f"unknown provider {name!r}; known providers are "
+            f"سرویس‌دهنده‌ی ناشناخته {name!r}؛ سرویس‌دهنده‌های شناخته‌شده: "
             f"{', '.join(sorted(PROVIDERS))}"
         ) from None
 
@@ -183,7 +183,9 @@ def model_for(provider: Provider, role: str) -> str:
     silently screened by a weaker model than the one doing the work.
     """
     if role not in ROLES:
-        raise ExtractionError(f"unknown role {role!r}; expected one of {', '.join(ROLES)}")
+        raise ExtractionError(
+            f"نقش ناشناخته {role!r}؛ یکی از این‌ها انتظار می‌رفت: {', '.join(ROLES)}"
+        )
 
     override = os.environ.get(f"FPA_{provider.name.upper()}_{role.upper()}_MODEL")
     if override:

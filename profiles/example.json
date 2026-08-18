@@ -4,6 +4,7 @@
   "works_from_home": "sometimes",
   "cooking": "daily",
   "hosts_overnight": "often",
+  "hosts_guests": "often",
   "step_free_required": false,
   "aging_in_place": false
 }

@@ -19,21 +19,29 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .. import config
+from .. import config, fa
 from ..derive import PlanContext
 from ..schemas import CategoryScore, HouseholdFit, PriorityFinding, Profile, SubScore
 from .overall import band_for
+from .signals import serving_path
 
 CATEGORY_ORDER = (
     "natural_light", "space_efficiency", "privacy", "layout_flow", "adaptability",
 )
 
 # Spec section 4 weight table. Active flags multiply together.
+#
+# `guests_often` is the Iranian addition: a household that receives guests
+# weekly leans on حریم and on how the plan flows, but not on the same axes as an
+# overnight host. It is deliberately milder than the other flags because it
+# combines with `hosts_often`, and the pair must not multiply their way past the
+# divergence guard below.
 FLAG_WEIGHTS: dict[str, tuple[float, float, float, float, float]] = {
     "default": (1.0, 1.0, 1.0, 1.0, 1.0),
     "children_present": (0.8, 1.2, 1.0, 1.3, 1.1),
     "wfh_always": (1.3, 1.0, 1.4, 0.9, 1.2),
     "hosts_often": (0.9, 1.1, 1.2, 1.3, 1.2),
+    "guests_often": (1.0, 1.0, 1.15, 1.15, 1.0),
     "step_free_required": (0.8, 1.0, 0.8, 1.5, 1.0),
 }
 
@@ -43,6 +51,7 @@ SUBSCORE_CATEGORY = {
     "work_from_home": "adaptability",
     "kitchen_and_daily_meals": "layout_flow",
     "guest_capacity": "adaptability",
+    "guest_hosting": "privacy",
     "step_free_access": "layout_flow",
 }
 
@@ -52,12 +61,12 @@ SUBSCORE_SEVERITY = 1.25
 CATEGORY_SEVERITY = 1.0
 
 STEP_FREE_CAVEAT = (
-    "Door widths and turning clearances cannot be verified from a drawing; "
-    "confirm them on site or with the builder."
+    "عرض درها و شعاع گردش از روی نقشه قابل تأیید نیست؛ آن را در محل یا با سازنده "
+    "بررسی کنید."
 )
 PRIVACY_CAVEAT = (
-    "Acoustic privacy is not assessable from a drawing; performance depends on "
-    "door and wall construction."
+    "حریم صوتی از روی نقشه قابل ارزیابی نیست؛ عملکرد آن به جنس در و دیوار "
+    "بستگی دارد."
 )
 
 
@@ -69,6 +78,8 @@ def active_flags(profile: Profile) -> list[str]:
         flags.append("wfh_always")
     if profile.hosts_overnight == "often":
         flags.append("hosts_often")
+    if profile.hosts_guests == "often":
+        flags.append("guests_often")
     if profile.step_free_required:
         flags.append("step_free_required")
     return flags
@@ -141,31 +152,31 @@ def _child_safety(ctx: PlanContext, profile: Profile) -> SubScore | None:
     stairs = ctx.pass_b.stairs
     rules.penalty(
         20, bool(stairs),
-        f"{len(stairs)} stair run(s) on this level — a gate will be needed at each.",
+        f"{fa.num(len(stairs))} رشته پله در این طبقه — هرکدام به حفاظ کودک نیاز دارد.",
     )
 
     level_changes = ctx.pass_b.level_changes
     rules.penalty(
         10, bool(level_changes),
-        f"{len(level_changes)} level change(s) drawn on the plan.",
+        f"{fa.num(len(level_changes))} اختلاف سطح روی پلان ترسیم شده است.",
         count=len(level_changes) or 1,
     )
     if level_changes:
         rules.note(
-            "Whether a level change is guarded cannot be read from a plan; verify on site."
+            "اینکه اختلاف سطح حفاظ دارد یا نه از روی نقشه خوانده نمی‌شود؛ در محل بررسی کنید."
         )
 
-    outdoor = [s for s in ctx.derived.spaces if s.type in {"terrace", "porch"}]
+    outdoor = [s for s in ctx.derived.spaces if s.type in {"terrace", "porch", "balcony"}]
     elevated = [
         lc for lc in level_changes
         if any(w in lc.location.lower() for w in ("terrace", "deck", "porch", "balcony"))
     ]
     rules.penalty(
         10, bool(outdoor and elevated),
-        "An outdoor space sits at a level change; confirm its balustrade height.",
+        "فضای باز روی اختلاف سطح قرار دارد؛ ارتفاع جان‌پناه آن را بررسی کنید.",
     )
     if outdoor and not elevated:
-        rules.note("Confirm whether the outdoor space is elevated and how it is enclosed.")
+        rules.note("بررسی کنید بالکن یا تراس مرتفع است و چطور محصور شده است.")
 
     master = ctx.derived.master_id
     far = (
@@ -175,11 +186,11 @@ def _child_safety(ctx: PlanContext, profile: Profile) -> SubScore | None:
     )
     rules.penalty(
         8, bool(far),
-        "A child's bedroom would sit a long way from the primary bedroom.",
+        "اتاق کودک از اتاق خواب اصلی خیلی دور می‌افتد.",
     )
 
     if not rules.concerns:
-        rules.findings.append("Nothing on this level reads as a hazard for a young child.")
+        rules.findings.append("در این طبقه چیزی که برای کودک خردسال خطر باشد دیده نمی‌شود.")
     return rules.build()
 
 
@@ -197,18 +208,17 @@ def _work_from_home(ctx: PlanContext, profile: Profile) -> SubScore | None:
     if with_window:
         rules.points += 25
         rules.findings.append(
-            f"{len(with_window)} room(s) could take a desk with a door and a window."
+            f"{fa.num(len(with_window))} فضا هم در دارد هم پنجره و می‌تواند میز کار را جا بدهد."
         )
     elif candidates:
         rules.points += 10
-        rules.findings.append("A room could take a desk, but it has no exterior opening.")
+        rules.findings.append("فضایی برای میز کار هست، اما بازشوی بیرونی ندارد.")
         rules.concerns.append(
-            "The only work-space candidate has no exterior opening, so it would be a "
-            "windowless office."
+            "تنها گزینه‌ی فضای کار بازشوی بیرونی ندارد و اتاق کار بدون پنجره می‌شود."
         )
     else:
         rules.points -= 20
-        rules.concerns.append("No room is a ready candidate for a work space.")
+        rules.concerns.append("هیچ فضایی گزینه‌ی آماده‌ای برای کار کردن نیست.")
 
     exterior_only = [
         c.id for c in candidates
@@ -217,10 +227,10 @@ def _work_from_home(ctx: PlanContext, profile: Profile) -> SubScore | None:
     ]
     rules.penalty(
         15, bool(exterior_only),
-        "The best work-space candidate is only reachable through an exterior door.",
+        "بهترین گزینه‌ی فضای کار فقط از در بیرونی قابل دسترسی است.",
     )
     rules.note(
-        "Confirm power and data provision in the intended work space with the builder."
+        "تأمین برق و شبکه در فضای کار موردنظر را با سازنده بررسی کنید."
     )
     return rules.build()
 
@@ -232,7 +242,7 @@ def _kitchen(ctx: PlanContext, profile: Profile) -> SubScore | None:
     kitchens = ctx.spaces_of_type("kitchen")
     if not kitchens:
         rules = Rules("kitchen_and_daily_meals", best=1.0, worst=-1.0, points=-1.0)
-        rules.concerns.append("No kitchen is drawn on this level.")
+        rules.concerns.append("در این طبقه آشپزخانه‌ای ترسیم نشده است.")
         return rules.build()
 
     rules = Rules("kitchen_and_daily_meals")
@@ -241,20 +251,22 @@ def _kitchen(ctx: PlanContext, profile: Profile) -> SubScore | None:
     area = kitchen.dimension.area_sqm
     if area is None:
         rules.note(
-            "The kitchen carries no printed dimension; confirm its area against the plan."
+            "آشپزخانه ابعاد چاپ‌شده ندارد؛ مساحت آن را با نقشه بررسی کنید."
         )
     else:
         rules.bonus(
             10, area >= 12.0,
-            "The kitchen is large enough for daily cooking.",
-            "The kitchen is tight for daily cooking.",
+            "آشپزخانه برای پخت‌وپز روزانه اندازه‌ی کافی دارد.",
+            "آشپزخانه برای پخت‌وپز روزانه تنگ است.",
         )
 
-    rules.bonus(8, "island" in kitchen.fixtures, "The kitchen has an island.")
+    rules.bonus(8, "island" in kitchen.fixtures, "آشپزخانه جزیره دارد.")
+    # انباری هم مثل آبدارخانه جای ذخیره‌ی آذوقه است؛ در خانه‌ی ایرانی بیشتر
+    # انباری است تا pantry.
     rules.bonus(
-        10, bool(ctx.spaces_of_type("pantry")),
-        "There is a dedicated pantry.",
-        "There is no dedicated pantry.",
+        10, bool(ctx.spaces_of_type("pantry", "storage")),
+        "آبدارخانه یا انباری اختصاصی وجود دارد.",
+        "آبدارخانه یا انباری اختصاصی وجود ندارد.",
     )
 
     dining_ids = {d.id for d in ctx.spaces_of_type("dining")}
@@ -264,14 +276,14 @@ def _kitchen(ctx: PlanContext, profile: Profile) -> SubScore | None:
     )
     rules.bonus(
         8, open_to_dining,
-        "The kitchen opens directly to the dining area.",
-        "The kitchen is walled off from the dining area." if dining_ids else None,
+        "آشپزخانه مستقیماً به فضای ناهارخوری باز می‌شود.",
+        "آشپزخانه با دیوار از ناهارخوری جدا شده است." if dining_ids else None,
     )
 
     windowless = kitchen.exterior_opening_count == 0
-    rules.penalty(12, windowless, "The kitchen has no exterior opening.")
+    rules.penalty(12, windowless, "آشپزخانه بازشوی بیرونی ندارد.")
     if windowless:
-        rules.note("Confirm mechanical extraction for a kitchen with no window.")
+        rules.note("برای آشپزخانه‌ی بدون پنجره، تهویه‌ی مکانیکی را بررسی کنید.")
     return rules.build()
 
 
@@ -288,18 +300,20 @@ def _guest_capacity(ctx: PlanContext, profile: Profile) -> SubScore | None:
 
     rules.bonus(
         20, bool(spare_ids),
-        f"{len(spare_ids)} bedroom(s) beyond the household's own needs.",
-        "No spare bedroom once the household's own needs are met.",
+        f"{fa.num(len(spare_ids))} اتاق خواب بیش از نیاز خود خانوار وجود دارد.",
+        "پس از تأمین نیاز خود خانوار، اتاق خواب اضافی نمی‌ماند.",
     )
+    # سرویس بهداشتی مجزا هم برای مهمانِ شب‌مان کار راه‌انداز است.
+    second_wc = len(ctx.derived.bathroom_ids) + len(ctx.derived.toilet_ids) >= 2
     rules.bonus(
-        15, len(ctx.derived.bathroom_ids) >= 2,
-        "A second bathroom is available to guests.",
-        "Guests would share the household's only bathroom.",
+        15, second_wc,
+        "سرویس دومی در اختیار مهمان هست.",
+        "مهمان باید از تنها سرویس خانوار استفاده کند.",
     )
-    if len(ctx.derived.bathroom_ids) >= 2:
+    if second_wc:
         rules.note(
-            "Whether the second bathroom is a full bath cannot be confirmed from the "
-            "plan; verify its fixtures."
+            "اینکه سرویس دوم حمام کامل است یا فقط توالت، از روی نقشه قطعی نیست؛ "
+            "تجهیزات آن را بررسی کنید."
         )
 
     opposite = [
@@ -308,9 +322,93 @@ def _guest_capacity(ctx: PlanContext, profile: Profile) -> SubScore | None:
     ]
     rules.bonus(
         8, bool(opposite),
-        "A spare bedroom sits in the opposite wing from the primary bedroom.",
-        "The spare bedroom shares circulation with the primary bedroom."
+        "اتاق خواب اضافی در جبهه‌ی مقابل اتاق خواب اصلی است.",
+        "اتاق خواب اضافی راهروی مشترکی با اتاق خواب اصلی دارد."
         if spare_ids else None,
+    )
+    rules.note(PRIVACY_CAVEAT)
+    return rules.build()
+
+
+def _guest_hosting(ctx: PlanContext, profile: Profile) -> SubScore | None:
+    """مهمان‌داری: خانواده‌ای که هفتگی مهمان دارد چه چیزی از پلان می‌خواهد.
+
+    این زیرامتیاز از «ظرفیت مهمان شب‌مان» جداست. مهمانِ یک عصر جمعه اتاق خواب
+    نمی‌خواهد؛ پذیرایی‌ای می‌خواهد که جمع را جا بدهد، سرویسی که بدون رد شدن از
+    اتاق خواب‌ها در دسترس باشد، و آشپزخانه‌ای که بشود از آن پذیرایی کرد.
+    """
+    if profile.hosts_guests != "often":
+        return None
+
+    rules = Rules("guest_hosting")
+    receptions = ctx.spaces_of_type("reception")
+    livings = ctx.spaces_of_type("living")
+    rooms = receptions or livings
+
+    rules.bonus(
+        15, bool(receptions),
+        "پذیرایی مستقل از نشیمن ترسیم شده است.",
+        "پذیرایی مستقلی ترسیم نشده و مهمان در نشیمن خانواده می‌نشیند."
+        if livings else "هیچ فضای جمعی‌ای برای پذیرایی از مهمان ترسیم نشده است.",
+    )
+
+    if not rooms:
+        rules.points -= 10
+        rules.worst -= 10
+        return rules.build()
+
+    areas = [r.dimension.area_sqm for r in rooms if r.dimension.area_sqm is not None]
+    if not areas:
+        rules.note("فضای پذیرایی ابعاد چاپ‌شده ندارد؛ مساحت آن را با نقشه بررسی کنید.")
+    else:
+        rules.bonus(
+            10, max(areas) >= 20.0,
+            "فضای پذیرایی برای نشستن یک جمع اندازه‌ی کافی دارد.",
+            "فضای پذیرایی برای نشستن یک جمع کوچک است.",
+        )
+
+    # سرویس مهمان: از پذیرایی، بدون عبور از اتاق خواب.
+    bedroom_ids = set(ctx.derived.bedroom_ids)
+    wcs = ctx.spaces_of_type("toilet", "bathroom")
+    guest_wc = any(
+        ctx.graph.shortest_path(room.id, wc.id, exclude=bedroom_ids) is not None
+        for room in rooms
+        for wc in wcs
+        if wc.id != room.id
+    )
+    rules.bonus(
+        12, guest_wc,
+        "سرویس بهداشتی بدون عبور از اتاق خواب‌ها در دسترس مهمان است.",
+        "مهمان برای رسیدن به سرویس باید از اتاق خواب‌ها رد شود."
+        if wcs else "سرویس بهداشتی‌ای در این طبقه ترسیم نشده است.",
+    )
+
+    # پذیرایی کردن: آشپزخانه باید نزدیک باشد و مسیرش از فضای خصوصی نگذرد.
+    # همان قاعده‌ی سیگنالِ روانی پلان، تا این دو با هم اختلاف نگویند.
+    kitchens = ctx.spaces_of_type("kitchen")
+    route = serving_path(ctx)
+    servable = bool(
+        route and not route.crosses_private and (route.hops <= 2 or route.fully_open)
+    )
+    rules.bonus(
+        10, servable,
+        "آشپزخانه در دسترس مستقیم فضای پذیرایی است.",
+        "پذیرایی کردن از آشپزخانه مسیر درازی دارد یا از فضای خصوصی می‌گذرد."
+        if kitchens else "آشپزخانه‌ای در این طبقه ترسیم نشده است.",
+    )
+
+    entry = ctx.entry_space_id("front")
+    crosses_private = False
+    if entry:
+        for room in rooms:
+            path = ctx.graph.shortest_path(entry, room.id)
+            if path and any(
+                ctx.by_id.get(n) and ctx.by_id[n].zone == "private" for n in path[1:-1]
+            ):
+                crosses_private = True
+    rules.penalty(
+        15, crosses_private,
+        "مهمان از در ورودی تا پذیرایی از فضای خصوصی خانه عبور می‌کند.",
     )
     rules.note(PRIVACY_CAVEAT)
     return rules.build()
@@ -324,23 +422,26 @@ def _step_free(ctx: PlanContext, profile: Profile) -> SubScore | None:
     rules.note(STEP_FREE_CAVEAT)
 
     stairs = list(ctx.pass_b.stairs)
-    rules.penalty(25, bool(stairs), f"{len(stairs)} internal stair run(s) on this level.")
-    rules.bonus(15, not stairs, "All habitable spaces shown are on one level.")
+    rules.penalty(25, bool(stairs), f"{fa.num(len(stairs))} رشته پله‌ی داخلی در این طبقه.")
+    rules.bonus(15, not stairs, "همه‌ی فضاهای اصلیِ نشان‌داده‌شده در یک تراز هستند.")
 
     stepped = [
         lc for lc in ctx.pass_b.level_changes
         if any(w in lc.location.lower()
-               for w in ("entry", "entrance", "porch", "door", "stoop"))
+               for w in ("entry", "entrance", "porch", "door", "stoop",
+                         "ورودی", "درگاه", "هشتی", "ایوان"))
     ]
     rules.penalty(
         10, bool(stepped),
-        f"{len(stepped)} entry point(s) have a level change.",
+        f"{fa.num(len(stepped))} نقطه‌ی ورودی اختلاف سطح دارد.",
         count=len(stepped) or 1,
     )
     return rules.build()
 
 
-SUBSCORE_BUILDERS = (_child_safety, _work_from_home, _kitchen, _guest_capacity, _step_free)
+SUBSCORE_BUILDERS = (
+    _child_safety, _work_from_home, _kitchen, _guest_capacity, _guest_hosting, _step_free,
+)
 
 
 # --- Fit score and priorities ------------------------------------------------
@@ -364,11 +465,11 @@ def _priorities(
             key=lambda s: s.delta,
             default=None,
         )
-        label = category.category.replace("_", " ")
+        label = fa.CATEGORY.get(category.category, category.category)
         text = (
             f"{label}: {worst.note}"
             if worst and worst.note
-            else f"{label} scores {category.score} with nothing flagged"
+            else f"{label}: امتیاز {fa.num(category.score)} بدون ایراد مشخص"
         )
         ranked.append((priority, category.category, text))
 
@@ -378,11 +479,11 @@ def _priorities(
         priority = weight * gap * SUBSCORE_SEVERITY
         # Priorities describe what is wrong. A sub-score's first *finding* may
         # well be good news, so only a concern is eligible here.
-        label = sub.name.replace("_", " ")
+        label = fa.SUBSCORE.get(sub.name, sub.name)
         text = (
             f"{label}: {sub.concerns[0]}"
             if sub.concerns
-            else f"{label} scores {sub.score} with nothing flagged"
+            else f"{label}: امتیاز {fa.num(sub.score)} بدون ایراد مشخص"
         )
         ranked.append((priority, sub.name, text))
 
@@ -420,14 +521,15 @@ def evaluate(
         if abs(divergence) > config.MAX_FIT_DIVERGENCE:
             # The fit score reuses the same five category scores, so it cannot
             # legitimately land this far from the general score. Clamp and say so.
-            direction = "above" if divergence > 0 else "below"
+            direction = "بالاتر از" if divergence > 0 else "پایین‌تر از"
             heaviest = max(scored, key=lambda c: weights.get(c.category, 1.0))
             conflict = (
-                f"Weighted fit scored {round(fit, 1)}, which is {abs(round(divergence, 1))} "
-                f"points {direction} the general score of {general_score}. That exceeds the "
-                f"{config.MAX_FIT_DIVERGENCE:.0f}-point tolerance and indicates a rule "
-                f"conflict rather than an insight — the heaviest weight sits on "
-                f"{heaviest.category.replace('_', ' ')}. The fit score has been clamped."
+                f"امتیاز وزن‌دار تناسب {fa.num(round(fit, 1))} شد، یعنی "
+                f"{fa.num(abs(round(divergence, 1)))} واحد {direction} امتیاز عمومی "
+                f"{fa.num(general_score)}. این از رواداری {fa.num(config.MAX_FIT_DIVERGENCE)} واحدی "
+                f"بیشتر است و نشانه‌ی تعارض قاعده است نه یک یافته — سنگین‌ترین وزن روی "
+                f"{fa.CATEGORY.get(heaviest.category, heaviest.category)} نشسته است. "
+                f"امتیاز تناسب به سقف رواداری محدود شد."
             )
             fit = general_score + config.MAX_FIT_DIVERGENCE * (1 if divergence > 0 else -1)
 
