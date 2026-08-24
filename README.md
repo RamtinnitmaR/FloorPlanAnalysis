@@ -121,7 +121,7 @@ fpa survey adjust visit.json            # pin a room to an outer wall when the s
 fpa survey score visit.json             # the full report — no image, no API key
 fpa survey render visit.json --out plan.png --check
 
-fpa survey serve                        # the same walk-through in a browser, for a phone
+fpa survey serve                        # the map-driven canvas in a browser, for a phone
 ```
 
 Nothing in derivation or scoring reads geometry — no coordinates, no room
@@ -138,22 +138,110 @@ privacy section is dropped"* — while the visitor is still there to go and look
 It exits non-zero when something is genuinely missing, so it works as a gate in
 a script.
 
-`fpa survey serve` (needs `pip install -e ".[web]"`) puts the identical
-walk-through in a browser, which is where it was always meant to be used —
-someone standing in a flat with a phone. It binds to all interfaces by default
-so the phone can reach it over the LAN, and it is server-rendered HTML with no
-build step: the browser does the Persian bidi that `survey/text.py` has to do by
-hand for the PNG.
+`fpa survey serve` (needs `pip install -e ".[web]"`) is the canvas: the plan and
+its questions on one page, for someone standing in the flat with a phone. It
+binds to all interfaces by default so the phone can reach it over the LAN, and
+it is server-rendered HTML with no build step.
 
-The flow itself did not change to allow that. `session.run` still asks a question
-and blocks for the answer, which a request/response cycle cannot do, so each
-visit runs on its own thread and `survey/web/sessions.py` passes answers to it
-through a pair of queues. The alternative — rewriting the flow as a state
-machine — would have meant a second copy of the question order, and a test in
-`tests/test_survey_web.py` runs one script through both frontends and requires
-the same draft out of each, precisely because that is how the two would drift.
-The draft is written to disk after every answer, so a closed tab loses the
-thread's position and none of the answers.
+**The two frontends write the same file.** A canvas survey lands in `--store`
+(default `.fpa-surveys/<id>.json`) and `/p/<id>/draft.json` hands it back as a
+download; that file is byte-for-byte what `fpa survey new --out` produces. So a
+visit captured on a phone can be scored, checked, re-rendered or resumed in the
+terminal with no export step. It travels the other way too: pasting a draft's
+JSON into the *«ادامه‌ی یک برداشت»* box on the home page starts a canvas session
+from it under a fresh id. The id is `secrets.token_urlsafe(12)` and is the only thing
+guarding a draft — the server has no accounts and no login, so treat the URL as
+the credential and do not expose the port beyond the LAN.
+
+The map is the interface. Tapping a room asks *that room's* outstanding
+questions, in whatever order the visitor moves through the flat — you can go
+back to a room three rooms ago and fill in what it still owes. That inverts the
+terminal wizard, which walks a fixed route, so the two frontends genuinely
+disagree about order. What keeps them honest is `survey/questions.py`: which
+questions a room owes, and what an answer does to the draft, is defined there
+once and read by both. The state is the draft and nothing else — every route is
+stateless, there is no session to expire, and a half-answered size survives a
+reload because `provenance` records which follow-up is owed.
+
+The plan is SVG rather than the PNG, which buys three things: every room is a
+link, so selection needs no JavaScript; the browser does the Persian bidi that
+`survey/text.py` has to do by hand for the PNG, so the canvas needs none of the
+shaping dependencies; and the selected room is a CSS class rather than a second
+render. Corrections are clicks — pin a room to an outer wall, say which way a
+door swings, say which corner of the building is missing — and they only move
+rectangles: a test asserts no correction can change a category score.
+
+**Dragging is the one place the project has JavaScript**, about a hundred and
+fifty lines of it, inline, no bundler. Drag a room onto another to trade their
+places, drag it past the edge of the plan to pin it to that wall, drag the wall
+between two rooms to give one of them more floor. It is an enhancement and not a
+requirement: a gesture stays a click until the pointer has travelled eight
+pixels, so with the script absent every room is still an `<a>` and every
+correction still has a form behind it. A browser-driven test asserts exactly
+that — that a tap still selects a room and still changes nothing else.
+
+A dragged wall is recorded as a *command*, not as coordinates. `_dissect` is a
+binary tree of cuts, each node has a path like `0LR`, and an edit says "use this
+fraction at that node". So the correction survives a rebuild, cannot drift, and
+`compile.py` is still unable to see any of it. Editing a wall also **freezes the
+arrangement**: a cut path only identifies a wall within one particular solution,
+and left free to explore, the solver would quietly discard the correction it was
+just given. Freezing has a pleasant side effect — the fifteen hundred restarts
+stop, and the canvas goes from ~0.9s a page to instant. A button hands the
+drawing back to the solver.
+
+**The building's own corners are draggable too**, once there is a shape to
+refine. The outline is a rectilinear polygon and it stays one: dragging a corner
+takes its two walls with it, so every angle remains a right angle. That is not a
+stylistic choice — `Rect`, `_dissect` and `_shared_segment` are all axis-aligned,
+and a diagonal wall is a shape this cannot represent at all.
+
+It is stored as a shape rather than a size, normalised to its own bounding box,
+so pulling a corner never changes how many square metres the flat has: the
+survey decides that and the site rectangle grows around it. Which is also why a
+plain rectangle offers no corners to pull — moving the four corners of a
+rectangle leaves a rectangle, and it would be scaled straight back. The shape
+question is what puts the first step in the outline; dragging refines it. The
+two are kept apart on purpose: an answer is a *description* ("the north-east
+corner is missing, about medium"), which leaves the solver free to choose the
+bite's proportions and is worth sixteen to thirty-one points of drawable doors.
+A drag is a *specification*, and overrides it.
+
+**Rotating a room** is offered as what it honestly is. A room's rectangle is a
+leaf of the dissection whose proportions come from the chain of cuts above it,
+so turning one on its own would either overlap its neighbour or leave a hole —
+there is no such operation. Turning the *cut* that made it does the visible
+thing exactly, and turns the room next to it at the same time, which the button
+says out loud.
+
+It is drawn in layers, and the order is load-bearing. The first version drew the
+openings first and each room's outline over the top, so every door and every
+window was in the file and none of them could be seen. Now the doorways are
+subtracted from the walls before the walls are drawn — `layout.free_spans` does
+both that and "which part of this wall faces outside", because they are the same
+question — so a gap is a real gap rather than something painted over, and it
+does not depend on matching any background colour. The symbols go on last, in a
+layer with `pointer-events="none"` so they cannot swallow a tap meant for a room.
+
+**Not every flat is a rectangle.** One question, from three rooms up and
+skippable, asks whether a corner of the building is missing; one such corner
+makes an L, two make a T or a U. The corner is carved out of the site rectangle
+*before* the dissection runs, and what is left is handed to it as several
+strips — putting the corner into the dissection as an item does not work, since
+whatever is at the head of the item list gets a band across the full width, and
+a band down one side is a smaller building rather than an L.
+
+That changes what "exterior" means, which is the point: `on_envelope` used to
+ask whether a wall was on the edge of the bounding box, and `exterior_runs` now
+asks whether anything of the flat is behind it. The two agree exactly on a plain
+rectangle. A notch costs one to three of the thirteen drawable doors on the
+sample flat and buys back nine to eighteen points of window placement, because
+rooms that reach an outside wall are rooms whose windows can be drawn at all.
+
+Rooms are added one at a time and the whole dissection re-solves after each, so
+`layout.build` takes the previous layout and pulls the answer toward it. Without
+that, more than half the rooms moved noticeably on every step and tapping a room
+meant nothing; with it, about one in seven does.
 
 `fpa survey render` draws the plan. That part is optional in every sense: it
 needs the extra dependencies (`pip install -e ".[render]"`, for Persian text
@@ -167,6 +255,36 @@ The schematic cannot realise every adjacency, and a window whose room does not
 reach the envelope cannot be drawn at all. Both are reported rather than
 silently dropped — see `survey/layout.py`, which also documents why the layout
 protects a room's real proportions instead of maximising round-trip fidelity.
+
+## Where the survey code lives
+
+| Module | Job |
+|---|---|
+| `survey/model.py` | the draft — the whole state. Every question and every page is a function of it |
+| `survey/questions.py` | what a space still owes, and what an answer does to the draft. Both frontends read this one |
+| `survey/session.py` | the terminal walk: a fixed route, written against a `Frontend` protocol rather than against `input()` |
+| `survey/cliui.py` | the terminal implementation of that protocol — the only module that prints or reads stdin |
+| `survey/script.py` | the Persian wizard text: questions, options, and the four disambiguation hints |
+| `survey/measure.py` | the four ways to measure a room, and the rule that a derived number is offered rather than recorded |
+| `survey/checklist.py` | what is still missing, stated as a consequence rather than as an empty field |
+| `survey/compile.py` | draft → `PassA`/`PassB`/`PassC`. Sees no geometry at all |
+| `survey/score.py` | the report, offline — no image, no model call, no credentials |
+| `survey/layout.py` | rooms and adjacencies → rectangles: the dissection, the envelope notch, `free_spans`, `exterior_runs` |
+| `survey/render_spec.py` | sheet geometry, in one place, so the PNG and the SVG cannot disagree |
+| `survey/render.py` | the PNG the analyser can read back |
+| `survey/text.py` | Persian joining and direction for the PNG — what the browser does for free and Pillow-without-libraqm does not |
+| `survey/web/app.py` | the canvas routes: answers, corrections, the report, the PNG. Every route stateless |
+| `survey/web/canvas.py` | the layout as clickable SVG — every room an `<a>`, the selection a CSS class |
+| `survey/web/store.py` | drafts on disk under an unguessable id |
+| `survey/web/templates/` | Jinja, Persian, RTL. `canvas.html` holds the project's only JavaScript |
+
+The dependency runs one way. The draft does carry the corrections — hints,
+swaps, notches, cut fractions, the outline — but `compile.py` imports only
+`measure` and `model` and reads none of those fields, and `layout.py` is
+imported by the drawing and the canvas alone. That is what makes "a correction
+cannot change a score" a structural fact rather than a promise, and it is the
+reason the two are testable against each other: the same draft has to score
+identically before and after any amount of dragging.
 
 ---
 
@@ -202,7 +320,7 @@ fpa survey adjust visit.json             # اصلاح دستی چیدمان، و
 fpa survey score visit.json              # گزارش کامل — بدون تصویر، بدون کلید
 fpa survey render visit.json --out plan.png --check
 
-fpa survey serve                         # همین ویزارد در مرورگر، برای گوشی
+fpa survey serve                         # بوم نقشه‌محور در مرورگر، برای گوشی
 ```
 
 **کاربر هیچ چیزی نمی‌کشد.** جواب می‌دهد و ابزار می‌کشد. این ممکن است چون هیچ
@@ -230,20 +348,99 @@ fpa survey serve                         # همین ویزارد در مرورگ
 است؛ بدون آن کل بخش حریم خصوصی امتیاز نمی‌گیرد» — آن هم وقتی کاربر هنوز داخل
 خانه است و می‌تواند برگردد و ببیند.
 
-`fpa survey serve` (با `pip install -e ".[web]"`) همان برداشت را در مرورگر اجرا
-می‌کند — همان‌جایی که از اول قرار بود استفاده شود: کسی که با گوشی داخل خانه
-ایستاده. به‌صورت پیش‌فرض روی همه‌ی رابط‌ها بالا می‌آید تا گوشی در شبکه‌ی محلی
-بتواند بازش کند، و HTML سمت سرور است بدون هیچ build step — مرورگر خودش کار
-دوجهته‌ی فارسی را انجام می‌دهد، همان کاری که برای PNG باید دستی انجام شود.
+`fpa survey serve` (با `pip install -e ".[web]"`) بوم است: نقشه و پرسش‌ها در یک
+صفحه، برای کسی که با گوشی داخل خانه ایستاده. پیش‌فرض روی همه‌ی رابط‌ها بالا
+می‌آید تا گوشی در شبکه‌ی محلی بازش کند، و HTML سمت سرور است بدون build step.
 
-منطق گام‌ها برای این عوض نشد. `session.run` هنوز می‌پرسد و منتظر می‌ماند، و
-چرخه‌ی request/response نمی‌تواند این‌طور بلاک کند؛ پس هر بازدید روی نخ خودش
-اجرا می‌شود و `survey/web/sessions.py` پاسخ‌ها را با دو صف به آن می‌رساند. راه
-دیگر — بازنویسی جریان به ماشین حالت — یعنی یک نسخه‌ی دوم از ترتیب پرسش‌ها، و
-یک تست در `tests/test_survey_web.py` همان اسکریپت را از هر دو فرانت‌اند می‌گذراند
-و انطباق کامل draft را الزام می‌کند، دقیقاً چون واگرایی از همان‌جا شروع می‌شود.
-draft بعد از هر پاسخ روی دیسک نوشته می‌شود، پس بستن تب موقعیت نخ را از بین
-می‌برد نه پاسخ‌ها را.
+**هر دو فرانت‌اند یک فایل می‌نویسند.** برداشتِ بوم در `--store` ذخیره می‌شود
+(پیش‌فرض `.fpa-surveys/<id>.json`) و از مسیر `/p/<id>/draft.json` قابل دانلود
+است؛ همان فایلی که `fpa survey new --out` می‌سازد. پس بازدیدی که با گوشی گرفته
+شده را می‌شود بدون هیچ مرحله‌ی تبدیلی در ترمینال امتیاز داد، چک کرد، رندر کرد یا
+ادامه داد. برعکسش هم هست: محتوای JSON یک برداشت را در کادر «ادامه‌ی یک برداشت»
+در صفحه‌ی نخست بچسبانید تا با شناسه‌ی تازه روی بوم باز شود. شناسه‌ی برداشت `secrets.token_urlsafe(12)` است و تنها چیزی است که از آن محافظت
+می‌کند: سرور نه حساب کاربری دارد نه ورود، پس URL را مثل رمز در نظر بگیرید و پورت
+را بیرون از شبکه‌ی محلی باز نکنید.
+
+**نقشه راننده است.** روی هر اتاقی بزنید، پرسش‌های همان اتاق می‌آید — می‌شود به
+اتاقی که سه اتاق قبل بود برگشت و آنچه کم دارد را پر کرد. این ترتیب را وارونه
+می‌کند نسبت به ویزارد ترمینال که مسیر ثابتی را می‌رود، پس دو فرانت‌اند واقعاً
+سر ترتیب اختلاف دارند. آنچه صادق نگه‌شان می‌دارد `survey/questions.py` است: اینکه
+هر اتاق چه چیزی کم دارد و هر پاسخ چه می‌کند، یک‌بار آنجا تعریف شده و هر دو از
+همان می‌خوانند. حالت فقط draft است — هر مسیر بی‌حالت است، نشستی نیست که منقضی
+شود، و اندازه‌ی نیمه‌تمام از بارگذاری مجدد جان به در می‌برد چون `provenance` خودش
+ثبت می‌کند کدام پرسشِ بعدی مانده.
+
+نقشه SVG است نه PNG، و سه چیز می‌دهد: هر اتاق یک لینک است پس انتخاب هیچ
+جاوااسکریپتی نمی‌خواهد؛ مرورگر خودش کار دوجهته‌ی فارسی را انجام می‌دهد، پس بوم به
+وابستگی‌های شکل‌دهی نیازی ندارد؛ و اتاق انتخاب‌شده یک کلاس CSS است نه یک رندر
+دوم. اصلاح‌ها کلیکی‌اند — تثبیت اتاق روی یک جبهه، جهت باز شدن هر در، و اینکه کدام
+گوشه‌ی ساختمان بریده است — و فقط مستطیل‌ها را جابه‌جا می‌کنند: یک تست الزام می‌کند
+هیچ اصلاحی نتواند امتیاز دسته‌ای را عوض کند.
+
+**کشیدن با انگشت، تنها جای جاوااسکریپت پروژه است** — حدود ۱۵۰ خط، inline، بدون
+bundler. اتاق را روی اتاق دیگر بکشید تا جایشان عوض شود، از لبه‌ی نقشه بیرون
+بکشید تا روی آن جبهه تثبیت شود، دیوار بین دو اتاق را بکشید تا یکی بزرگ‌تر شود.
+این یک افزودنی است نه یک نیاز: تا وقتی اشاره‌گر هشت پیکسل جابه‌جا نشده، حرکت
+همچنان یک کلیک است، پس بدون این اسکریپت هر اتاق باز هم یک `<a>` است و پشت هر
+اصلاح باز هم یک فرم. یک تست که مرورگر واقعی را می‌راند دقیقاً همین را الزام
+می‌کند: کلیک هنوز اتاق را انتخاب می‌کند و هیچ چیز دیگری را عوض نمی‌کند.
+
+دیوارِ کشیده‌شده به‌صورت **دستور** ثبت می‌شود نه مختصات. `_dissect` یک درخت
+دودویی از برش‌هاست، هر گره مسیری مثل `0LR` دارد، و ویرایش یعنی «در آن گره این
+کسر را به کار ببر». پس اصلاح از rebuild جان به در می‌برد، جابه‌جا نمی‌شود، و
+`compile.py` همچنان هیچ‌کدامشان را نمی‌بیند. ویرایش دیوار **چیدمان را هم قفل
+می‌کند**: مسیر برش فقط داخل یک راه‌حل مشخص معنا دارد، و اگر حل‌کننده آزاد بماند
+همان اصلاحی را که تازه گرفته بی‌صدا دور می‌اندازد. قفل شدن یک سود جانبی هم دارد —
+۱۵۰۰ restart متوقف می‌شود و بوم از حدود ۰٫۹ ثانیه در هر صفحه به آنی می‌رسد. یک
+دکمه نقشه را به حل‌کننده برمی‌گرداند.
+
+**گوشه‌های خودِ ساختمان هم کشیدنی‌اند** — به شرطی که شکلی برای دقیق کردن باشد.
+محیط یک چندضلعی قائم‌الزاویه است و همان می‌ماند: کشیدن یک گوشه، دو دیوارش را با
+خودش می‌برد، پس همه‌ی زاویه‌ها قائمه باقی می‌مانند. این سلیقه نیست — `Rect` و
+`_dissect` و `_shared_segment` همه محورمبنا هستند و دیوار مورب شکلی است که این
+موتور اصلاً نمی‌تواند نمایش دهد.
+
+محیط به‌صورت **شکل** ذخیره می‌شود نه اندازه، نسبت به جعبه‌ی خودش نرمال‌شده، پس
+کشیدن گوشه هرگز متراژ خانه را عوض نمی‌کند: متراژ را برداشت تعیین می‌کند و زمین
+دور آن بزرگ می‌شود. به همین دلیل هم روی مستطیل ساده هیچ گوشه‌ای برای کشیدن نشان
+داده نمی‌شود — جابه‌جا کردن چهار گوشه‌ی یک مستطیل باز هم یک مستطیل می‌دهد و
+بلافاصله به همان اندازه برمی‌گردد. پرسشِ شکل است که اولین پله را در محیط
+می‌گذارد؛ کشیدن آن را دقیق می‌کند. این دو عمداً جدا مانده‌اند: پاسخِ پرسش یک
+**توصیف** است («گوشه‌ی شمال‌شرقی بریده، حدوداً متوسط») که حل‌کننده را در انتخاب
+تناسب بریدگی آزاد می‌گذارد و شانزده تا سی‌ویک واحد درِ قابل ترسیم می‌ارزد؛ کشیدن
+یک **مشخصات دقیق** است و بر آن مقدم می‌شود.
+
+**چرخاندن اتاق** همان‌طور که هست ارائه شده. مستطیل هر اتاق برگِ درخت برش است و
+تناسبش از زنجیره‌ی برش‌های بالای سرش می‌آید، پس چرخاندن یکی به‌تنهایی یا با
+همسایه هم‌پوشانی می‌کند یا جای خالی می‌گذارد — چنین عملی وجود ندارد. چرخاندنِ
+*برشی* که آن اتاق را ساخته، دقیقاً همان اثر دیداری را می‌دهد و اتاق کناری را هم
+با خودش می‌چرخاند، که دکمه صریح می‌گویدش.
+
+**لایه‌بندی، و اینکه چرا ترتیبش مهم است.** نسخه‌ی اول بازشوها را اول می‌کشید و
+خط دیوارِ هر اتاق را رویشان، پس هر در و هر پنجره در فایل بود و هیچ‌کدام دیده
+نمی‌شد. حالا درگاه **از دیوار کم می‌شود** پیش از آنکه دیوار کشیده شود —
+`layout.free_spans` هم این کار را می‌کند و هم «کدام تکه‌ی این دیوار رو به بیرون
+است»، چون یک پرسش‌اند — پس شکاف واقعاً شکاف است و به هیچ رنگ پس‌زمینه‌ای وابسته
+نیست. نمادها آخر از همه می‌آیند، در لایه‌ای با `pointer-events="none"` تا کلیکی
+را که برای اتاق بوده نبلعند.
+
+**همه‌ی خانه‌ها مستطیل نیستند.** یک پرسش — از سه اتاق به بالا، و قابل رد کردن —
+می‌پرسد گوشه‌ای از ساختمان بریده است یا نه؛ یک گوشه «ال» می‌سازد، دو گوشه «تی» یا
+«یو». گوشه **پیش از** مستطیل‌بندی از زمین بریده می‌شود و باقی‌مانده به‌صورت چند
+نوار به آن داده می‌شود. گذاشتن گوشه به‌عنوان آیتمی در خود مستطیل‌بندی جواب
+نمی‌دهد: هرچه سرِ فهرست باشد باندی به عرض کامل می‌گیرد، و باند کنارِ ساختمان یعنی
+ساختمان کوچک‌تر، نه ال.
+
+این تعریف «بیرونی» را عوض می‌کند، و نکته‌ی اصلی همین است: `on_envelope` می‌پرسید
+دیوار روی لبه‌ی جعبه هست یا نه، و `exterior_runs` می‌پرسد پشتش چیزی از خانه هست
+یا نه. روی مستطیل ساده دقیقاً یک جواب می‌دهند. بریدگی روی پلان نمونه یک تا سه در
+از سیزده در قابل ترسیم را می‌گیرد و نه تا هجده واحد جایگذاری پنجره پس می‌دهد،
+چون اتاقی که به دیوار بیرونی می‌رسد اتاقی است که اصلاً می‌شود پنجره‌اش را کشید.
+
+اتاق‌ها یکی‌یکی اضافه می‌شوند و کل مستطیل‌بندی بعد از هرکدام دوباره حل می‌شود، پس
+`layout.build` چیدمان قبلی را می‌گیرد و جواب را به سمتش می‌کشد. بدون آن بیش از
+نیمی از اتاق‌ها در هر گام محسوس جابه‌جا می‌شدند و کلیک روی اتاق بی‌معنی بود؛ با
+آن، حدود یکی از هفت‌تا.
 
 `fpa survey render` نقشه را می‌کشد و از هر نظر اختیاری است: وابستگی جدا می‌خواهد
 (`pip install -e ".[render]"`، برای شکل‌دهی متن فارسی) و امتیاز به آن وابسته
@@ -1178,7 +1375,7 @@ corpus.
 .venv/bin/pytest
 ```
 
-217 tests, all offline — no API key needed. Model calls go through a fake client
+368 tests, all offline — no API key needed. Model calls go through a fake client
 returning fixture JSON, and the OpenAI-compatible backend through an httpx mock
 transport, so the request bodies under test are the ones that would go out. The
 suite covers the normalizer format table, graph queries, derived fields, all
@@ -1186,6 +1383,38 @@ five scorers, the coverage gate, household fit, the validator, ingest
 thresholds, the full pipeline including cache behaviour, and — for the provider
 layer — chain resolution, failover, the JSON-mode negotiation, and the whole
 pipeline run end to end against a non-Gemini provider.
+
+Almost everything deterministic starts from `tests/fixtures/synthetic_plan.py`
+rather than from an image: two hand-written plans in the shape a perfect
+extraction would have returned. They are golden — `test_scoring.py` pins exact
+category scores against them, so changing a room there fails tests elsewhere.
+
+| File | What it holds |
+|---|---|
+| `test_survey_compile.py` | phase 1 — a draft compiles to the passes a plan would have produced |
+| `test_survey_wizard.py` | phases 2–3 — the checklist, the four measurement modes, the walk-through order |
+| `test_survey_render.py` | phase 4 — Persian shaping, the dissection, the drawn sheet |
+| `test_survey_web.py` | phase 6 — the canvas: the map drives the questions, and no correction moves a score |
+| `test_survey_drag.py` | the gestures, driven by a real Chrome |
+| `test_survey_roundtrip.py` | draft → sheet → vision → report, against a real model |
+
+Two of those do not run by default, and both say so rather than passing quietly.
+`test_survey_drag.py` drives Chrome over the DevTools protocol — a pointer
+gesture is the one thing `TestClient` cannot exercise — asserting on the draft
+fetched over HTTP rather than on pixels, and skipping itself when there is no
+browser installed. It needs nothing beyond `websockets`, which the `dev` extra
+declares explicitly rather than inheriting from uvicorn by accident. Its third
+test is the important one: every room is an `<a>`, so a drag implementation that
+swallowed taps would be a bad trade, and a click has to stay a click.
+
+`test_survey_roundtrip.py` is the only test that calls a real model, and it is
+opt-in with `FPA_ROUNDTRIP=1`. Tests marked `live_provider` keep the ambient
+provider keys and chain vars; for everything else `conftest.py` strips them, so
+a developer with `GROQ_API_KEY` exported runs the same code path as CI instead
+of quietly asserting something different. That has to be a fixture rather than a
+module-level `skipif`: skips are evaluated at collection time, before fixtures
+run, so a live test would clear its own guard and then have the key pulled out
+from under it.
 
 One test in `test_pipeline.py` guards a bug that actually happened rather than a
 hypothetical one: a report cached under an older schema used to crash `analyze`

@@ -30,6 +30,13 @@ SHEET_HEIGHT_PX = round(SHEET_LONG_EDGE_PX / SHEET_ASPECT)
 # dimension strings along the edges.
 SHEET_MARGIN_PX = 160
 
+# A door is 90cm and a window about 1.2m. Here rather than in either renderer
+# because the PNG sheet and the browser canvas draw the same survey, and an
+# opening that is one width on the sheet and another on screen is two pictures
+# of one flat.
+DOOR_WIDTH_M = 0.9
+WINDOW_WIDTH_M = 1.2
+
 # Minimum type size in the final image. Below roughly this, dimension text stops
 # surviving the vision pass reliably — and the 2x crop refinement cannot rescue
 # what was never legible at full-page scale.

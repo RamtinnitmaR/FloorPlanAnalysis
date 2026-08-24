@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Callable, Protocol
 
 from .. import fa
-from . import checklist, measure, script
+from . import checklist, questions, script
 from .model import (
     SurveyConnection,
     SurveyDraft,
@@ -65,176 +65,53 @@ class Frontend(Protocol):
         """Show something that is not a question."""
 
 
-# --- measurement -------------------------------------------------------------
+# --- filling a space ---------------------------------------------------------
 
 
-def _calibrate_stride(ui: Frontend, draft: SurveyDraft) -> float | None:
-    """Establish metres per pace once, the first time pacing is chosen."""
-    if draft.step_length_m is not None:
-        return draft.step_length_m
+def _fill_space(ui: Frontend, draft: SurveyDraft, space: SurveySpace) -> None:
+    """Ask everything this space still owes, in the order `questions` lists it.
 
-    height = ui.number(script.Q_HEIGHT, minimum=100, maximum=230)
-    if height is not None:
-        try:
-            draft.step_length_m = measure.stride_from_height(height)
-        except measure.CalibrationError as exc:
-            ui.say(str(exc), kind="warning")
-
-    if draft.step_length_m is None:
-        distance = ui.number(script.Q_WALK_DISTANCE, minimum=0.5, maximum=50)
-        paces = ui.number(script.Q_WALK_PACES, minimum=1, maximum=200)
-        if distance is not None and paces is not None:
-            try:
-                draft.step_length_m = measure.stride_from_walk(distance, int(paces))
-            except measure.CalibrationError as exc:
-                ui.say(str(exc), kind="warning")
-
-    if draft.step_length_m is not None:
-        ui.say(
-            f"طول قدم شما {fa.num(draft.step_length_m, 2)} متر در نظر گرفته شد.",
-            kind="ok",
-        )
-    return draft.step_length_m
-
-
-def _measure_space(ui: Frontend, draft: SurveyDraft, space: SurveySpace) -> None:
-    """Fill in one space's size by whichever method the visitor picks."""
-    name = fa.space_name(space.label, space.type)
-    method = ui.choose(
-        script.Q_MEASURE_HOW.format(space=name), script.MEASURE_CHOICES
-    )
-    if method in (None, "skip"):
-        return
-
-    if method == "paced":
-        stride = _calibrate_stride(ui, draft)
-        if stride is None:
-            ui.say("بدون طول قدم نمی‌شود از قدم استفاده کرد.", kind="warning")
+    The set of questions, and what each answer does, is not decided here — it
+    comes from `questions.outstanding`, which the canvas frontend also reads.
+    All this adds is the terminal's insistence on a fixed order and on asking
+    each thing once: a skipped question stays outstanding, and re-asking it in a
+    loop is not what a person walking a flat wants.
+    """
+    asked: set[str] = set()
+    while True:
+        pending = [
+            group
+            for group in questions.outstanding(draft, space.id)
+            if group.id not in asked
+        ]
+        if not pending:
             return
-        width = ui.number(script.Q_PACES_WIDTH.format(space=name), minimum=1, maximum=100)
-        length = ui.number(script.Q_PACES_LENGTH.format(space=name), minimum=1, maximum=100)
-        if width is None or length is None:
-            return
-        space.width_m = measure.paces_to_m(width, stride)
-        space.length_m = measure.paces_to_m(length, stride)
-        space.provenance = "paced"
-
-    elif method == "measured":
-        width = ui.number(script.Q_METRES_WIDTH.format(space=name), minimum=0.3, maximum=60)
-        length = ui.number(script.Q_METRES_LENGTH.format(space=name), minimum=0.3, maximum=60)
-        if width is None or length is None:
-            return
-        space.width_m, space.length_m = round(width, 2), round(length, 2)
-        space.provenance = "measured"
-
-    elif method == "estimated":
-        area = ui.number(script.Q_AREA.format(space=name), minimum=0.5, maximum=500)
-        if area is None:
-            return
-        space.area_sqm = round(area, 1)
-        space.provenance = "estimated"
-
-    elif method == "apportioned":
-        if draft.listing_area_sqm is None:
-            ui.say("متراژ آگهی را وارد نکرده‌اید، پس نمی‌شود تقسیمش کرد.", kind="warning")
-            return
-        # Proposed against every space recorded so far, so the share reflects
-        # what the flat actually turned out to contain rather than a guess made
-        # before the walk-through started.
-        proposal = measure.apportion(
-            draft.listing_area_sqm, [s.type for s in draft.spaces]
-        )
-        index = str(draft.spaces.index(space))
-        suggested = proposal.get(index)
-        if suggested is None:
-            return
-        # Confirmed by a human before it is recorded — an unconfirmed apportioned
-        # figure would be exactly the invented dimension the pipeline refuses to
-        # produce anywhere else.
-        if ui.confirm(
-            script.Q_APPORTION_CONFIRM.format(space=name, area=fa.num(suggested)),
-            default=True,
-        ):
-            space.area_sqm = suggested
-            space.provenance = "apportioned"
-        else:
-            corrected = ui.number(script.Q_AREA.format(space=name), minimum=0.5, maximum=500)
-            if corrected is not None:
-                space.area_sqm = round(corrected, 1)
-                space.provenance = "estimated"
-
-
-# --- envelope ----------------------------------------------------------------
-
-
-def _envelope_for(ui: Frontend, space: SurveySpace) -> None:
-    """Windows and built-ins. Always marks the space as asked about."""
-    name = fa.space_name(space.label, space.type)
-
-    has_window = ui.confirm(script.Q_HAS_WINDOW.format(space=name))
-    if has_window is None:
-        return  # skipped entirely: leave `envelope_checked` false
-    space.envelope_checked = True
-
-    if has_window:
-        walls = ui.choose_many(script.Q_WINDOW_WALL, script.WALL_CHOICES)
-        for wall in walls:
-            count = ui.number(
-                script.Q_WINDOW_COUNT.format(wall=fa.WALL.get(wall, wall)),
-                minimum=1,
-                maximum=20,
-                skip=False,
-            )
-            space.windows.append(WindowGroup(wall=wall, count=int(count or 1)))
-        # A wall with a window in it is by definition an exterior wall; asking
-        # separately would be asking the same question twice.
-        space.exterior_walls = sorted({w.wall for w in space.windows})
-
-    if space.type == "kitchen":
-        if ui.confirm(script.Q_ISLAND, default=False):
-            space.fixtures.append("island")
-    elif space.type in {"bedroom", "closet"}:
-        if ui.confirm(script.Q_WARDROBE.format(space=name), default=False):
-            space.fixtures.append("wardrobe")
+        asked.add(pending[0].id)
+        questions.ask(ui, pending[0], draft, space.id)
 
 
 # --- the walk-through --------------------------------------------------------
 
 
 def _preamble(ui: Frontend, draft: SurveyDraft) -> None:
-    property_type = ui.choose(script.Q_PROPERTY, script.PROPERTY_CHOICES)
-    if property_type:
-        draft.property_type = property_type
-
-    if draft.property_type == "villa":
-        level = ui.choose(script.Q_LEVEL, script.LEVEL_CHOICES)
-        if level:
-            draft.level = level
-
-    listing = ui.number(script.Q_LISTING_AREA, minimum=10, maximum=2000)
-    if listing is not None:
-        draft.listing_area_sqm = round(listing, 1)
-
-    north = ui.confirm(script.Q_NORTH, default=True)
-    draft.north_known = bool(north)
+    for group in (questions.PROPERTY, questions.LISTING, questions.NORTH):
+        questions.ask(ui, group, draft, None)
 
 
 def _add_space(
-    ui: Frontend, draft: SurveyDraft, choice_value: str
+    ui: Frontend, draft: SurveyDraft, choice_value: str,
+    *, from_id: str | None = None, opening: str | None = None,
 ) -> SurveySpace:
-    space_type = script.space_type_of(choice_value)
-    space = SurveySpace(id=draft.next_space_id(), type=space_type)
-
-    # Only worth asking once there are two of a kind. Asking for every room
-    # costs a prompt each and is almost always skipped — and until there is a
-    # second bedroom, "اتاق خواب" tells the reader everything the label would.
-    if draft.of_type(space_type):
-        label = ui.text(script.Q_SPACE_LABEL.format(type=fa.SPACE_TYPE.get(space_type, "")))
-        if label:
-            space.label = label
-
-    draft.spaces.append(space)
-    return space
+    label = None
+    if questions.needs_label(draft, choice_value):
+        label = ui.text(
+            script.Q_SPACE_LABEL.format(
+                type=fa.SPACE_TYPE.get(script.space_type_of(choice_value), "")
+            )
+        )
+    return questions.add_space(
+        draft, choice_value, from_id=from_id, opening=opening, label=label
+    )
 
 
 def _entry(ui: Frontend, draft: SurveyDraft) -> SurveySpace | None:
@@ -256,8 +133,7 @@ def _entry(ui: Frontend, draft: SurveyDraft) -> SurveySpace | None:
     # The entry is a space like any other: it counts in `dimension_coverage` and
     # its windows count in the envelope. Asking the loop's questions here too
     # keeps it from being the one room nobody is ever asked about.
-    _measure_space(ui, draft, space)
-    _envelope_for(ui, space)
+    _fill_space(ui, draft, space)
     return space
 
 
@@ -296,24 +172,18 @@ def _space_loop(ui: Frontend, draft: SurveyDraft, previous: SurveySpace | None) 
                     SurveyConnection(from_id=source.id, to_id=space.id, kind=kind)
                 )
 
-        _measure_space(ui, draft, space)
-        _envelope_for(ui, space)
+        _fill_space(ui, draft, space)
 
         previous = space
 
 
 def _closing(ui: Frontend, draft: SurveyDraft) -> None:
-    bedrooms = draft.of_type("bedroom")
-    if len(bedrooms) == 1:
-        bedrooms[0].is_master = True
-    elif bedrooms and not any(b.is_master for b in bedrooms):
-        options = tuple(
-            Choice(b.id, fa.space_name(b.label, b.type)) for b in bedrooms
-        )
-        # No skip offered: this is the one answer that costs a whole category.
-        picked = ui.choose(script.Q_WHICH_MASTER, options)
-        if picked and (master := draft.by_id(picked)):
-            master.is_master = True
+    # The master question, and the single-bedroom shortcut, both come from
+    # `questions.plan_level` so the canvas cannot end up with a different rule
+    # about when it is owed.
+    questions.settle(draft)
+    for group in questions.plan_level(draft):
+        questions.ask(ui, group, draft, None)
 
     if draft.property_type == "villa" or draft.of_type("stair"):
         if ui.confirm(script.Q_HAS_STAIRS, default=False):

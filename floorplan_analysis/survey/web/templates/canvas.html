@@ -1,0 +1,417 @@
+{% extends "base.html" %}
+{% block title %}نقشه‌ی برداشت{% endblock %}
+{% block content %}
+
+<div class="map" data-plan="{{ base }}" data-room="{{ space.id if space else '' }}">
+  {{ svg|safe }}
+  <p class="steps">
+    {{ draft.spaces|length|fa }} فضا
+    {%- if plan.rooms %} · مجاورت‌ها {{ fa.pct(plan.realization_rate) }}
+    · بازشوها {{ fa.pct(plan.window_rate) }}{% endif %}
+    · <a href="{{ base }}/report">گزارش و امتیاز</a>
+  </p>
+</div>
+
+{% for group in plan_questions %}
+  <div class="card">{% with space=None %}{% include "_fields.html" %}{% endwith %}</div>
+{% endfor %}
+
+{% if space %}
+  <div class="card">
+    <h1>{{ fa.space_name(space.label, space.type) }}</h1>
+    <p class="lede">
+      {% if outstanding %}
+        {{ outstanding|length|fa }} پرسش برای همین فضا مانده.
+      {% else %}
+        این فضا کامل است. می‌توانید پاسخ‌ها را عوض کنید یا فضای بعدی را اضافه کنید.
+      {% endif %}
+    </p>
+
+    {% for group in outstanding %}{% include "_fields.html" %}{% endfor %}
+
+    {% set lost_here = lost_windows | selectattr('0.id', 'equalto', space.id) | list %}
+    {% if lost_here %}
+      <div class="notice warning">
+        {% for lost, wall, count in lost_here %}
+          <p>{{ count|fa }} بازشوی رو به {{ fa.WALL[wall] }} روی نقشه جا نشد — این
+          فضا به دیوار بیرونیِ آن سمت نرسیده است.</p>
+        {% endfor %}
+        <form method="post" action="{{ base }}/pin" class="row">
+          <input type="hidden" name="space_id" value="{{ space.id }}">
+          <input type="hidden" name="wall" value="{{ lost_here[0][1] }}">
+          <button type="submit">ببر به جبهه‌ی {{ fa.WALL[lost_here[0][1]] }}</button>
+        </form>
+      </div>
+    {% endif %}
+
+    {% if answered %}
+      <details>
+        <summary>اصلاح پاسخ‌های ثبت‌شده</summary>
+        {% for group in answered %}{% include "_fields.html" %}{% endfor %}
+      </details>
+    {% endif %}
+
+    {% if doors %}
+      <details>
+        <summary>درها به کدام طرف باز می‌شوند</summary>
+        <p class="hint">فقط قوسِ در روی نقشه را عوض می‌کند؛ امتیاز دست نمی‌خورد.</p>
+        {% for group in doors %}{% include "_fields.html" %}{% endfor %}
+      </details>
+    {% endif %}
+
+    <details>
+      <summary>جابه‌جایی روی نقشه</summary>
+      <p class="hint">فقط نقشه را جابه‌جا می‌کند؛ امتیاز عوض نمی‌شود.</p>
+      {% if can_turn %}
+        <form method="post" action="{{ base }}/turn">
+          <input type="hidden" name="space_id" value="{{ space.id }}">
+          <button type="submit" class="ghost">چرخاندن ۹۰ درجه</button>
+        </form>
+        <p class="hint">این فضا و فضای کنارش با هم می‌چرخند — دیواری که بینشان
+        است عوض جهت می‌دهد. چرخاندن یک اتاق به‌تنهایی روی نقشه‌ای که از برش ساخته
+        می‌شود یا با همسایه هم‌پوشانی می‌کند یا جای خالی می‌گذارد.</p>
+      {% endif %}
+      <form method="post" action="{{ base }}/pin" class="row">
+        <input type="hidden" name="space_id" value="{{ space.id }}">
+        <select name="wall">
+          {% for c in wall_choices %}<option value="{{ c.value }}">ببر به جبهه‌ی {{ c.label }}</option>{% endfor %}
+          <option value="">— تثبیت را بردار —</option>
+        </select>
+        <button type="submit">اعمال</button>
+      </form>
+    </details>
+  </div>
+{% endif %}
+
+<div class="card">
+  <h2>فضای بعدی</h2>
+  <form method="post" action="{{ base }}/add">
+    {% if draft.spaces %}
+      <div class="field">
+        <label class="qtext">از کدام فضا وارد شدید؟</label>
+        <select name="from_id">
+          {% for s in draft.spaces %}
+            <option value="{{ s.id }}" {% if space and s.id == space.id %}selected{% endif %}>
+              {{ fa.space_name(s.label, s.type) }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label class="qtext">چطور وارد شدید؟</label>
+        <select name="opening">
+          {% for c in opening_choices %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
+        </select>
+      </div>
+    {% endif %}
+    <div class="field">
+      <label class="qtext">{% if draft.spaces %}این فضا چیست؟{% else %}از در ورودی، اول وارد کجا می‌شوید؟{% endif %}</label>
+      <select name="space_type">
+        {% for c in space_choices %}<option value="{{ c.value }}">{{ c.label }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label class="qtext">اسم دلخواه (اختیاری)</label>
+      <input type="text" name="label" placeholder="مثلاً اتاق کودک">
+    </div>
+    <button type="submit">اضافه کن</button>
+  </form>
+</div>
+
+{% if shape_group %}
+<div class="card">
+  <details>
+    <summary>شکل کلی خانه</summary>
+    <p class="hint">همه‌ی خانه‌ها مستطیل نیستند. بریدگیِ گوشه فقط نقشه را عوض
+    می‌کند، ولی چون دیوار بیرونی بیشتری می‌سازد، پنجره‌های بیشتری روی نقشه جا
+    می‌شوند. بعد از پاسخ، گوشه‌ها و دیوارهای بیرونی روی نقشه کشیدنی می‌شوند و
+    می‌توانید شکل را دقیق کنید.</p>
+    {% with group=shape_group, space=None %}{% include "_fields.html" %}{% endwith %}
+  </details>
+</div>
+{% endif %}
+
+{% if draft.layout_cuts or draft.layout_swaps or draft.layout_axes or draft.layout_outline %}
+<div class="card">
+  <p class="hint">نقشه را دستی اصلاح کرده‌اید، پس چیدمان قفل شده و دیگر خودبه‌خود
+  عوض نمی‌شود.</p>
+  <form method="post" action="{{ base }}/reset-layout">
+    <button type="submit" class="ghost">برگرداندن به چیدمان خودکار</button>
+  </form>
+</div>
+{% endif %}
+
+{% if gaps %}
+<div class="card">
+  <h2>چه چیزی جا مانده</h2>
+  {% for gap in gaps[:5] %}
+    <div class="gap {{ gap.severity }}"><span>{{ gap.marker }}</span><span>{{ gap.text }}</span></div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* The only JavaScript in the project, and it is an enhancement rather than a
+   requirement. Every room is an <a> and every correction has a form behind it,
+   so with this file absent the canvas still works exactly as it did — which is
+   the point: a phone in a stairwell with one bar may never run this.
+
+   A gesture is a click until the pointer has travelled THRESHOLD pixels. Below
+   that the browser's own click goes through and selects the room, untouched. */
+(function () {
+  var map = document.querySelector('.map');
+  var svg = map && map.querySelector('svg.canvas');
+  if (!svg || !window.PointerEvent || !svg.getScreenCTM) return;
+
+  var BASE = map.dataset.plan;
+  var ROOM = map.dataset.room;
+  var THRESHOLD = 8;
+  /* Matches MIN_CUT_FRACTION in layout.py. A wall dragged past this would
+     leave a room with no floor, and the server clamps it there anyway. */
+  var MIN_FRACTION = 0.12;
+
+  var env = svg.dataset.envelope.split(' ').map(Number);
+  var drag = null;
+  var ghost = null;
+
+  function toUser(event) {
+    var point = svg.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    return point.matrixTransform(svg.getScreenCTM().inverse());
+  }
+
+  function post(action, fields) {
+    var form = document.createElement('form');
+    form.method = 'post';
+    form.action = BASE + action;
+    Object.keys(fields).forEach(function (name) {
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = name;
+      input.value = fields[name];
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  function shape(tag, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    node.setAttribute('class', 'ghost');
+    svg.appendChild(node);
+    return node;
+  }
+
+  function roomAt(event) {
+    var found = null;
+    /* Plural, because the handle layer sits on top and would otherwise be the
+       only thing ever found under the finger. */
+    (document.elementsFromPoint(event.clientX, event.clientY) || [])
+      .forEach(function (node) {
+        if (found || !node.closest) return;
+        var owner = node.closest('[data-room]');
+        if (owner && owner.dataset.room !== drag.id) found = owner;
+      });
+    return found;
+  }
+
+  function clamp(value, lo, hi) { return Math.min(Math.max(value, lo), hi); }
+
+  function toShape(x, y) {
+    /* Envelope metres to a fraction of the envelope. The outline is stored as a
+       shape and not a size, so the plan keeps coming out at the floor area the
+       visitor actually surveyed however far a corner is pulled. */
+    return ((x - env[0]) / (env[2] - env[0])) + ',' +
+           ((y - env[1]) / (env[3] - env[1]));
+  }
+
+  function begin() {
+    svg.classList.add('grabbing');
+    if (drag.kind === 'corner') {
+      drag.node.classList.add('live');
+      ghost = shape('circle', {
+        cx: drag.node.getAttribute('cx'), cy: drag.node.getAttribute('cy'),
+        r: drag.node.getAttribute('r')
+      });
+      return;
+    }
+    if (drag.kind === 'wall') {
+      drag.node.classList.add('live');
+      ghost = shape('line', {
+        x1: drag.node.getAttribute('x1'), y1: drag.node.getAttribute('y1'),
+        x2: drag.node.getAttribute('x2'), y2: drag.node.getAttribute('y2')
+      });
+      return;
+    }
+    if (drag.kind === 'cut') {
+      drag.node.classList.add('live');
+      ghost = shape('line', {
+        x1: drag.node.getAttribute('x1'), y1: drag.node.getAttribute('y1'),
+        x2: drag.node.getAttribute('x2'), y2: drag.node.getAttribute('y2')
+      });
+    } else {
+      drag.node.classList.add('dragging');
+      var box = drag.node.querySelector('rect');
+      ghost = shape('rect', {
+        x: box.getAttribute('x'), y: box.getAttribute('y'),
+        width: box.getAttribute('width'), height: box.getAttribute('height')
+      });
+    }
+  }
+
+  function update(event) {
+    var at = toUser(event);
+    if (drag.kind === 'corner') {
+      drag.at = at;
+      ghost.setAttribute('cx', at.x);
+      ghost.setAttribute('cy', at.y);
+      return;
+    }
+    if (drag.kind === 'wall') {
+      var alongX = drag.node.dataset.axis === 'v';
+      drag.at = alongX ? at.x : at.y;
+      ghost.setAttribute(alongX ? 'x1' : 'y1', drag.at);
+      ghost.setAttribute(alongX ? 'x2' : 'y2', drag.at);
+      return;
+    }
+    if (drag.kind === 'cut') {
+      var lo = Number(drag.node.dataset.lo);
+      var hi = Number(drag.node.dataset.hi);
+      var span = hi - lo;
+      var vertical = drag.node.dataset.axis === 'v';
+      var position = clamp(
+        vertical ? at.x : at.y,
+        lo + span * MIN_FRACTION,
+        hi - span * MIN_FRACTION
+      );
+      drag.fraction = (position - lo) / span;
+      if (vertical) {
+        ghost.setAttribute('x1', position);
+        ghost.setAttribute('x2', position);
+      } else {
+        ghost.setAttribute('y1', position);
+        ghost.setAttribute('y2', position);
+      }
+      return;
+    }
+    ghost.setAttribute(
+      'transform',
+      'translate(' + (at.x - drag.start.x) + ',' + (at.y - drag.start.y) + ')'
+    );
+    var over = roomAt(event);
+    if (drag.over && drag.over !== over) drag.over.classList.remove('drop');
+    if (over) over.classList.add('drop');
+    drag.over = over;
+    drag.at = at;
+  }
+
+  function outerWall(at) {
+    /* Dropped clear of the plan: which side did it land past? Nothing at all
+       if it landed inside, because that is a drop on no target. */
+    var past = [
+      ['west', env[0] - at.x], ['east', at.x - env[2]],
+      ['north', env[1] - at.y], ['south', at.y - env[3]]
+    ].filter(function (pair) { return pair[1] > 0; });
+    if (!past.length) return null;
+    past.sort(function (a, b) { return b[1] - a[1]; });
+    return past[0][0];
+  }
+
+  function finish() {
+    /* The outline is edited in envelope coordinates and stored as a shape, so
+       both of these hand the server a position in metres and let it normalise. */
+    if (drag.kind === 'corner') {
+      post('/outline', {kind: 'corner', index: drag.node.dataset.corner,
+                        position: toShape(drag.at.x, drag.at.y)});
+      return;
+    }
+    if (drag.kind === 'wall') {
+      var alongX = drag.node.dataset.axis === 'v';
+      var pair = alongX ? toShape(drag.at, env[1]) : toShape(env[0], drag.at);
+      post('/outline', {kind: 'wall', index: drag.node.dataset.wall,
+                        position: pair.split(',')[alongX ? 0 : 1]});
+      return;
+    }
+    if (drag.kind === 'cut') {
+      post('/nudge', {cut: drag.node.dataset.cut, fraction: drag.fraction,
+                      room: ROOM});
+      return;
+    }
+    if (drag.over) {
+      post('/swap', {a: drag.id, b: drag.over.dataset.room});
+      return;
+    }
+    var wall = drag.at && outerWall(drag.at);
+    if (wall) post('/pin', {space_id: drag.id, wall: wall});
+    else cancel();
+  }
+
+  function cancel() {
+    svg.classList.remove('grabbing');
+    if (ghost) { ghost.remove(); ghost = null; }
+    if (drag) {
+      drag.node.classList.remove('live', 'dragging');
+      if (drag.over) drag.over.classList.remove('drop');
+      /* The browser fires a click after the pointer sequence. After a real
+         drag that click means nothing, and letting it through would navigate
+         to whichever room the finger happened to end over. */
+      if (drag.moved) {
+        svg.addEventListener('click', function stop(event) {
+          event.preventDefault();
+          event.stopPropagation();
+          svg.removeEventListener('click', stop, true);
+        }, true);
+      }
+    }
+    drag = null;
+  }
+
+  svg.addEventListener('pointerdown', function (event) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (!event.target.closest) return;
+    var corner = event.target.closest('[data-corner]');
+    var wall = event.target.closest('[data-wall]');
+    var handle = event.target.closest('.handle:not(.outer)');
+    var room = event.target.closest('[data-room]');
+    var node = corner || wall || handle || room;
+    if (!node) return;
+    drag = {
+      kind: corner ? 'corner' : wall ? 'wall' : handle ? 'cut' : 'room',
+      node: node,
+      id: room ? room.dataset.room : null,
+      x: event.clientX, y: event.clientY,
+      start: toUser(event),
+      pointerId: event.pointerId,
+      moved: false
+    };
+  });
+
+  svg.addEventListener('pointermove', function (event) {
+    if (!drag) return;
+    if (!drag.moved) {
+      var dx = event.clientX - drag.x;
+      var dy = event.clientY - drag.y;
+      if (Math.sqrt(dx * dx + dy * dy) < THRESHOLD) return;
+      drag.moved = true;
+      try { svg.setPointerCapture(drag.pointerId); } catch (e) {}
+      begin();
+    }
+    event.preventDefault();
+    update(event);
+  });
+
+  svg.addEventListener('pointerup', function (event) {
+    if (!drag) return;
+    var moved = drag.moved;
+    if (moved) { update(event); finish(); }
+    cancel();
+  });
+
+  svg.addEventListener('pointercancel', cancel);
+})();
+</script>
+{% endblock %}

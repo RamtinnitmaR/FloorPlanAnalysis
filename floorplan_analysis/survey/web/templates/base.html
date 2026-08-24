@@ -77,9 +77,73 @@
   .row select { flex: 1; padding: .6rem; font: inherit; border: 1px solid var(--line); border-radius: 8px; }
   .row button { margin-top: 0; width: auto; padding: .6rem 1rem; }
   .steps { color: var(--muted); font-size: .85rem; }
+
+  /* The map. Sticky so the plan stays in view while the panel under it is
+     scrolled — on a phone the two would otherwise never be visible together,
+     which is the whole point of the canvas. */
+  .map {
+    position: sticky; top: 0; z-index: 2; background: var(--bg);
+    padding: .5rem 0 .25rem; margin: -0.5rem 0 .5rem;
+    border-bottom: 1px solid var(--line); text-align: center;
+  }
+  svg.canvas { max-width: 100%; height: auto; }
+  /* Floors carry no stroke of their own. The walls are their own layer, drawn
+     with the doorways already subtracted, so a gap in a wall is a real gap. */
+  svg.canvas .room rect { fill: #fff; }
+  svg.canvas .room text { fill: var(--ink); }
+  svg.canvas .room text.area { fill: var(--muted); }
+  svg.canvas .room.incomplete rect { fill: #fdf6e8; }
+  svg.canvas .room.selected rect { fill: #e8f1fb; }
+  svg.canvas .room.window-lost rect { fill: #fbeee8; }
+
+  svg.canvas .wall { stroke: var(--ink); stroke-linecap: butt; }
+  svg.canvas .wall.selected { stroke: var(--accent); }
+  /* Doorway furniture: a hairline next to the wall it sits in. */
+  svg.canvas .jamb, svg.canvas .leaf { stroke: var(--ink); stroke-linecap: butt; }
+  svg.canvas .pocket { stroke: var(--ink); stroke-dasharray: .16 .12; }
+  svg.canvas .swing { fill: none; stroke: var(--muted); stroke-width: .04; }
+  svg.canvas .window { fill: #fff; stroke: var(--accent); stroke-width: .045; }
+  svg.canvas .pane { stroke: var(--accent); stroke-width: .045; }
+  svg.canvas .north { fill: var(--ink); }
+
+  /* Drag. Invisible until touched — a plan covered in grab bars is a worse
+     plan — but wide enough to hit with a thumb. */
+  svg.canvas .handle {
+    stroke: transparent; pointer-events: stroke; cursor: grab;
+  }
+  svg.canvas .handle:hover, svg.canvas .handle.live { stroke: rgba(31,95,168,.35); }
+  svg.canvas .corner {
+    fill: #fff; stroke: var(--accent); stroke-width: .07;
+    pointer-events: all; cursor: move;
+  }
+  svg.canvas .corner:hover, svg.canvas .corner.live { fill: var(--accent); }
+  svg.canvas .room.dragging rect { opacity: .55; }
+  svg.canvas .room.drop rect { fill: #dbe9fb; }
+  svg.canvas.grabbing { touch-action: none; }
+  svg.canvas .ghost {
+    fill: none; stroke: var(--accent); stroke-width: .12;
+    stroke-dasharray: .3 .2; pointer-events: none;
+  }
+
+  .field { margin: .9rem 0; }
+  .qtext { display: block; font-weight: 600; margin-bottom: .35rem; white-space: pre-line; }
+  .choice.compact { display: inline-block; margin-inline-end: .4rem; }
+  .group { border-top: 1px solid var(--line); padding-top: .8rem; margin-top: .8rem; }
+  .group:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  select { width: 100%; padding: .7rem; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  details { margin-top: 1rem; }
+  summary { cursor: pointer; color: var(--accent); padding: .4rem 0; }
 </style>
 </head>
 <body>
 <main>{% block content %}{% endblock %}</main>
+{% block scripts %}{% endblock %}
+<script>
+/* Every correction here is a POST followed by a fresh page, so a host that has
+   embedded the survey has no other way to know something changed. Says only
+   that, and carries nothing, which is why '*' is an acceptable target. A no-op
+   when this is the top-level page, which is the usual case. */
+if (window.parent !== window) window.parent.postMessage({type: 'fpa:changed'}, '*');
+</script>
 </body>
 </html>

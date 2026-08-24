@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw
 from .. import fa
 from . import layout as layout_mod
 from . import measure, render_spec, text as text_mod
-from .layout import Layout, Rect, Segment
+from .layout import Adjacency, Layout, Rect, Segment, sub_segment, swing_side
 from .model import SurveyDraft
 
 BACKGROUND = "white"
@@ -31,10 +31,10 @@ INK = "black"
 EXTERIOR_WALL_PX = 6
 INTERIOR_WALL_PX = 3
 
-# A door is 90cm; the gap drawn for one is that wide unless the shared wall is
-# too short, in which case it takes most of what there is.
-DOOR_WIDTH_M = 0.9
-WINDOW_WIDTH_M = 1.2
+# The gap drawn for a door is that wide unless the shared wall is too short, in
+# which case `sub_segment` gives it most of what there is.
+DOOR_WIDTH_M = render_spec.DOOR_WIDTH_M
+WINDOW_WIDTH_M = render_spec.WINDOW_WIDTH_M
 
 MAX_LABEL_PX = 52
 # Space between a room's name and its dimension string. Was 6px, which at this
@@ -77,22 +77,6 @@ def _line(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, width: int, fil
     draw.line([sheet.px(seg.x0, seg.y0), sheet.px(seg.x1, seg.y1)], fill=fill, width=width)
 
 
-def _sub_segment(seg: Segment, centre: float, length: float) -> Segment:
-    """A stretch of `seg` of the given length, centred `centre` along it.
-
-    `centre` is a fraction from 0 to 1 down the segment, so several openings can
-    be spread along one wall without any of them running off the end.
-    """
-    span = seg.length
-    length = min(length, span * 0.9)
-    start = max(0.0, min(span - length, span * centre - length / 2))
-    if seg.vertical:
-        y = min(seg.y0, seg.y1)
-        return Segment(seg.x0, y + start, seg.x0, y + start + length, vertical=True)
-    x = min(seg.x0, seg.x1)
-    return Segment(x + start, seg.y0, x + start + length, seg.y0, vertical=False)
-
-
 def _erase(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, width: int):
     """Cut a hole in a wall already drawn, so an opening reads as a gap."""
     _line(draw, sheet, seg, width + 2, fill=BACKGROUND)
@@ -115,15 +99,21 @@ def _dashed(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, width: int, d
 # --- openings ----------------------------------------------------------------
 
 
-def _draw_door(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, kind: str):
-    """One opening, drawn so Pass B can tell which of the five kinds it is."""
+def _draw_door(
+    draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, kind: str, into: int = 1
+):
+    """One opening, drawn so Pass B can tell which of the five kinds it is.
+
+    `into` is which side of the wall the leaf sweeps into: +1 for the room at
+    increasing x (or y), -1 for the other one.
+    """
     if kind == "open_boundary":
         # No wall at all between the two spaces: erase the whole shared run and
         # draw nothing. This is what makes an آشپزخانه اپن read as one space.
         _erase(draw, sheet, seg, INTERIOR_WALL_PX)
         return
 
-    gap = _sub_segment(seg, 0.5, DOOR_WIDTH_M)
+    gap = sub_segment(seg, 0.5, DOOR_WIDTH_M)
     _erase(draw, sheet, gap, INTERIOR_WALL_PX)
 
     if kind == "cased_opening":
@@ -147,7 +137,7 @@ def _draw_door(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, kind: str)
 
     if kind == "sliding_door":
         # A panel parked alongside the opening, offset off the wall line.
-        offset = sheet.length(0.12)
+        offset = sheet.length(0.12) * into
         if gap.vertical:
             draw.line([(hx + offset, hy), (hx + offset, hy + leaf)], fill=INK, width=INTERIOR_WALL_PX)
         else:
@@ -155,12 +145,18 @@ def _draw_door(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment, kind: str)
         return
 
     # swing_door and exterior_door: leaf plus the quarter-circle it sweeps.
+    # The hinge is the low end of the gap, so the arc always runs from the leaf
+    # tip round to the far end of the opening — a quarter turn between two of
+    # the four compass points, and which quarter is what `into` decides.
     if gap.vertical:
-        draw.line([(hx, hy), (hx + leaf, hy)], fill=INK, width=INTERIOR_WALL_PX)
-        draw.arc([hx - leaf, hy - leaf, hx + leaf, hy + leaf], 0, 90, fill=INK, width=2)
+        tip, far = (0 if into > 0 else 180), 90
+        draw.line([(hx + leaf * into, hy), (hx, hy)], fill=INK, width=INTERIOR_WALL_PX)
     else:
-        draw.line([(hx, hy), (hx, hy + leaf)], fill=INK, width=INTERIOR_WALL_PX)
-        draw.arc([hx - leaf, hy - leaf, hx + leaf, hy + leaf], 0, 90, fill=INK, width=2)
+        tip, far = (90 if into > 0 else 270), 0
+        draw.line([(hx, hy + leaf * into), (hx, hy)], fill=INK, width=INTERIOR_WALL_PX)
+    start = tip if (far - tip) % 360 == 90 else far
+    draw.arc([hx - leaf, hy - leaf, hx + leaf, hy + leaf],
+             start, start + 90, fill=INK, width=2)
 
 
 def _draw_window(draw: ImageDraw.ImageDraw, sheet: Sheet, seg: Segment):
@@ -324,6 +320,19 @@ def _draw_north_arrow(draw: ImageDraw.ImageDraw):
 # --- the sheet ---------------------------------------------------------------
 
 
+def _swing_direction(plan: Layout, adjacency: Adjacency) -> int:
+    """Which side of the wall the leaf sweeps into.
+
+    Falls back to the room on the increasing side when nobody said, which is
+    what the drawing did before the question existed — a guess, but a stated
+    one, rather than a claim dressed up as an answer.
+    """
+    target = adjacency.swing_into
+    if target is None or target not in plan.rooms:
+        return 1
+    return swing_side(adjacency.segment, plan.rooms[target])
+
+
 def render(draft: SurveyDraft, layout: Layout | None = None) -> Image.Image:
     """A plan sheet for this draft, at the size the pipeline reads without resizing."""
     if (problem := text_mod.requirements_error()) is not None:
@@ -336,40 +345,55 @@ def render(draft: SurveyDraft, layout: Layout | None = None) -> Image.Image:
     draw = ImageDraw.Draw(image)
     sheet = _sheet_for(plan.envelope)
 
-    # Interior walls first, as every room's own outline; the envelope is then
-    # overdrawn heavier so Pass C can separate outer from inner.
+    # Interior walls first, as every room's own outline; the outer wall is then
+    # overdrawn heavier so Pass C can separate outer from inner. Run by run
+    # rather than as one rectangle, because with a corner bitten out of the plan
+    # the outline is no longer a box and drawing one would tell Pass C the
+    # building reaches somewhere it does not.
     for rect in plan.rooms.values():
         draw.rectangle([sheet.px(rect.x0, rect.y0), sheet.px(rect.x1, rect.y1)],
                        outline=INK, width=INTERIOR_WALL_PX)
-    e = plan.envelope
-    draw.rectangle([sheet.px(e.x0, e.y0), sheet.px(e.x1, e.y1)],
-                   outline=INK, width=EXTERIOR_WALL_PX)
+    for space_id in plan.rooms:
+        for wall in ("north", "south", "east", "west"):
+            for run in plan.exterior_runs(space_id, wall):
+                _line(draw, sheet, run, EXTERIOR_WALL_PX)
 
     # Openings cut through the walls just drawn.
     for adjacency in plan.realized:
-        _draw_door(draw, sheet, adjacency.segment, adjacency.kind)
+        _draw_door(draw, sheet, adjacency.segment, adjacency.kind,
+                   _swing_direction(plan, adjacency))
 
     # Windows, spread along whichever outer wall the visitor said they face.
     for space in draft.spaces:
         if space.id not in plan.rooms:
             continue
-        walls = plan.wall_segments(space.id)
         for group in space.windows:
-            if group.count <= 0 or not plan.on_envelope(space.id, group.wall):
+            edge = (
+                plan.widest_exterior_run(space.id, group.wall)
+                if group.count > 0
+                else None
+            )
+            if edge is None:
                 continue
-            edge = walls[group.wall]
             for i in range(group.count):
                 centre = (i + 1) / (group.count + 1)
-                _draw_window(draw, sheet, _sub_segment(edge, centre, WINDOW_WIDTH_M))
+                _draw_window(draw, sheet, sub_segment(edge, centre, WINDOW_WIDTH_M))
 
-    # Front door, on the envelope wall of whichever space the visitor entered.
+    # Front door, on the outer wall of whichever space the visitor entered.
     entry = draft.entry_id("front")
     if entry and entry in plan.rooms:
-        walls = plan.wall_segments(entry)
-        outer = [w for w in ("south", "west", "north", "east") if plan.on_envelope(entry, w)]
-        if outer:
-            _draw_door(draw, sheet, _sub_segment(walls[outer[0]], 0.5, DOOR_WIDTH_M),
-                       "swing_door")
+        outer = next(
+            (
+                run
+                for wall in ("south", "west", "north", "east")
+                if (run := plan.widest_exterior_run(entry, wall))
+            ),
+            None,
+        )
+        if outer is not None:
+            into = swing_side(outer, plan.rooms[entry])
+            _draw_door(draw, sheet, sub_segment(outer, 0.5, DOOR_WIDTH_M),
+                       "swing_door", into)
 
     # Biggest rooms claim their spot first, so a label that has to be displaced
     # is always the one from the room with least space to spare.

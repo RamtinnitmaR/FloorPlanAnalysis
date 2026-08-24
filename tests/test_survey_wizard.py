@@ -264,11 +264,16 @@ def test_pacing_calibrates_once_and_reuses_the_stride():
             False, False,
             None,                # done
             "s02",               # which bedroom is the master
+            # The shape question, which only appears from three spaces up. The
+            # only wizard test with a flat that big, so the only one that sees it.
+            None,                # skipped: draw it as a rectangle
             None, None,
         ]
     )
     draft = session.run(ui)
 
+    assert draft.layout_shape_asked, "skipping the shape question still answers it"
+    assert draft.layout_notches == []
     assert draft.step_length_m == pytest.approx(0.726, abs=0.001)
     assert draft.by_id("s02").provenance == "paced"
     assert draft.by_id("s03").provenance == "paced"
@@ -325,6 +330,11 @@ def test_skipping_the_window_question_leaves_the_envelope_unchecked():
             "bedroom", "swing_door",
             None,      # measurement: skipped
             None,      # window question: skipped, not answered "no"
+            # Asked now where it used to be swallowed: windows and built-ins
+            # were one function, so skipping the window question silently
+            # skipped this one too. They are separate questions about separate
+            # things, and the canvas has to be able to offer either alone.
+            False,     # no built-in wardrobe
             None,      # done
             None, None,
         ]

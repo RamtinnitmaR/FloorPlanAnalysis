@@ -340,3 +340,159 @@ def test_hints_are_not_read_by_the_compiler(draft):
     hinted = compile_mod.compile_all(draft)
 
     assert [p.model_dump() for p in plain] == [p.model_dump() for p in hinted]
+
+
+# --- a building that is not a box --------------------------------------------
+
+
+def test_a_notch_leaves_the_floor_area_alone(draft):
+    """The site rectangle grows; what the visitor surveyed does not."""
+    from floorplan_analysis.survey.model import LayoutNotch
+
+    plain = layout_mod.build(draft)
+    draft.layout_notches = [LayoutNotch(corner="northwest", size="medium")]
+    draft.layout_order = []
+    notched = layout_mod.build(draft)
+
+    floor = sum(r.area for r in plain.rooms.values())
+    assert sum(r.area for r in notched.rooms.values()) == pytest.approx(floor, rel=1e-6)
+    assert notched.envelope.area > plain.envelope.area
+
+
+def test_a_notched_sheet_still_passes_the_ingest_gate(draft, tmp_path):
+    """An L-shaped plan is still a plan the analyzer will read."""
+    from floorplan_analysis.survey.model import LayoutNotch
+
+    draft.layout_notches = [LayoutNotch(corner="southeast", size="medium")]
+    draft.layout_order = []
+    path = tmp_path / "notched.png"
+    render.save(draft, str(path))
+
+    result = ingest(str(path))
+    assert not [f for f in result.findings if f.severity == "blocker"]
+
+
+def test_the_sheet_does_not_draw_a_wall_the_building_does_not_have(draft):
+    """The outer line follows the exterior runs, not the bounding box.
+
+    Drawing a rectangle round an L would tell Pass C the building reaches into
+    the corner it does not, which is exactly the kind of thing the sheet exists
+    not to do.
+    """
+    from floorplan_analysis.survey.model import LayoutNotch
+
+    draft.layout_notches = [LayoutNotch(corner="northeast", size="large")]
+    draft.layout_order = []
+    plan = layout_mod.build(draft)
+    void = next(iter(plan.voids.values()))
+
+    image = render.render(draft, plan)
+    sheet = render._sheet_for(plan.envelope)
+    # A point just inside the missing corner, on what would be the top edge.
+    x, y = sheet.px((void.x0 + void.x1) / 2, plan.envelope.y0)
+    patch = image.crop((int(x) - 4, int(y) - 4, int(x) + 4, int(y) + 4))
+    assert min(patch.convert("L").getextrema()) > 200, "ink where the wall isn't"
+
+
+def test_drawing_corrections_are_not_read_by_the_compiler(draft):
+    """`compile` is the boundary the notch and the swing must not cross either."""
+    from floorplan_analysis.survey import compile as compile_mod
+    from floorplan_analysis.survey.model import LayoutNotch
+
+    plain = compile_mod.compile_all(draft)
+    draft.layout_notches = [LayoutNotch(corner="southwest", size="large")]
+    draft.layout_shape_asked = True
+    draft.connections[0].swing_into = draft.connections[0].to_id
+    corrected = compile_mod.compile_all(draft)
+
+    assert [p.model_dump() for p in plain] == [p.model_dump() for p in corrected]
+
+
+# --- stability, for the live canvas ------------------------------------------
+
+
+def _relative(rect, envelope):
+    cx, cy = rect.centre
+    return (cx - envelope.x0) / envelope.width, (cy - envelope.y0) / envelope.height
+
+
+def _drifts(before, after):
+    out = []
+    for space_id in after.rooms:
+        if space_id in before.rooms:
+            ax, ay = _relative(before.rooms[space_id], before.envelope)
+            bx, by = _relative(after.rooms[space_id], after.envelope)
+            out.append((((ax - bx) ** 2 + (ay - by) ** 2) ** 0.5) / (2**0.5))
+    return out
+
+
+def _grow_room_by_room(stable: bool):
+    """Add rooms one at a time, the way the canvas does, and watch the others."""
+    from floorplan_analysis.survey.model import SurveyConnection, SurveySpace
+
+    types = [
+        "foyer", "reception", "living", "kitchen", "dining", "bedroom",
+        "bedroom", "bathroom", "hall", "bedroom", "toilet", "balcony",
+    ]
+    draft = SurveyDraft()
+    previous = None
+    drifts: list[float] = []
+    for n, space_type in enumerate(types, start=1):
+        draft.spaces.append(
+            SurveySpace(
+                id=f"s{n:02d}", type=space_type, width_m=3.0, length_m=3.5,
+                provenance="measured", envelope_checked=True,
+            )
+        )
+        if n > 1:
+            draft.connections.append(
+                SurveyConnection(
+                    from_id=f"s{n - 1:02d}", to_id=f"s{n:02d}", kind="swing_door"
+                )
+            )
+        current = layout_mod.build(draft, previous if stable else None)
+        if previous is not None:
+            drifts += _drifts(previous, current)
+        if stable:
+            draft.layout_order = current.order
+        previous = current
+    return drifts
+
+
+def test_the_layout_holds_still_as_rooms_are_added():
+    """The premise of a clickable map: the room you tapped is where you left it.
+
+    Re-solving the dissection from scratch after every new room moved more than
+    half the rooms noticeably each time, which makes tapping meaningless. The
+    stability term is what makes the canvas usable, so it is worth pinning.
+    """
+    unstable = _grow_room_by_room(stable=False)
+    stable = _grow_room_by_room(stable=True)
+
+    def disruptive(drifts):
+        return sum(1 for d in drifts if d > 0.2) / len(drifts)
+
+    assert sum(stable) / len(stable) < 0.15
+    assert disruptive(stable) < 0.25
+    # And it is doing real work, not passing by luck.
+    assert disruptive(stable) < disruptive(unstable) / 2
+
+
+def test_a_remembered_order_survives_a_reload(draft):
+    """Reopening a draft must not rearrange the flat."""
+    first = layout_mod.build(draft)
+    draft.layout_order = first.order
+
+    reopened = SurveyDraft.model_validate(draft.model_dump())
+    second = layout_mod.build(reopened)
+
+    assert max(_drifts(first, second)) < 0.05
+
+
+def test_the_remembered_order_tolerates_a_removed_room(draft):
+    draft.layout_order = layout_mod.build(draft).order
+    draft.layout_order.insert(0, "s99-gone")
+    draft.spaces.pop()
+
+    plan = layout_mod.build(draft)
+    assert set(plan.rooms) == {s.id for s in draft.spaces}

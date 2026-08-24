@@ -26,3 +26,5 @@ venv/
 
 # IDE (editor session state)
 .idea/claudeCodeEditorTabs.xml
+
+.fpa-surveys/

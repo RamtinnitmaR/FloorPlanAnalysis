@@ -1,0 +1,46 @@
+{# One question group as a form. Shared by the room panel and the plan-level
+   strip, so a field added in questions.py appears in both without edits. #}
+<form method="post" action="{{ base }}/answer" class="group">
+  <input type="hidden" name="group" value="{{ group.id }}">
+  {% if space %}<input type="hidden" name="room" value="{{ space.id }}">{% endif %}
+
+  {% for f in group.fields %}
+    <div class="field"{% if f.depends_on %} data-needs="{{ f.depends_on[0] }}"{% endif %}>
+      <label class="qtext">{{ f.text }}</label>
+
+      {% if f.kind == "choose" %}
+        {% for c in f.choices %}
+          <label class="choice">
+            <input type="radio" name="{{ f.name }}" value="{{ c.value }}"
+                   {% if loop.first %}checked{% endif %}>
+            {{ c.label }}
+            {% if c.hint %}<div class="hint">{{ c.hint }}</div>{% endif %}
+          </label>
+        {% endfor %}
+
+      {% elif f.kind == "choose_many" %}
+        {% for c in f.choices %}
+          <label class="choice compact">
+            <input type="checkbox" name="{{ f.name }}" value="{{ c.value }}">
+            {{ c.label }}
+          </label>
+        {% endfor %}
+
+      {% elif f.kind == "confirm" %}
+        <label class="choice compact"><input type="radio" name="{{ f.name }}" value="yes"
+          {% if f.default %}checked{% endif %}> بله</label>
+        <label class="choice compact"><input type="radio" name="{{ f.name }}" value="no"
+          {% if f.default is sameas false %}checked{% endif %}> خیر</label>
+
+      {% elif f.kind == "number" %}
+        <input type="number" name="{{ f.name }}" step="any" inputmode="decimal"
+               {% if f.minimum is not none %}min="{{ f.minimum }}"{% endif %}
+               {% if f.maximum is not none %}max="{{ f.maximum }}"{% endif %}>
+      {% else %}
+        <input type="text" name="{{ f.name }}">
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  <button type="submit">ثبت</button>
+</form>

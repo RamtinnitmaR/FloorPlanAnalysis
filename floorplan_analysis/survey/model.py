@@ -93,6 +93,12 @@ class SurveyConnection(Strict):
     to_id: str
     kind: OpeningKind
 
+    # Which of the two spaces the leaf swings into. Drawing-only, like
+    # `LayoutHint`: it decides where the quarter-circle goes on the sheet and
+    # `compile.py` does not read it. Null means nobody said, and the drawing
+    # falls back to its own guess rather than claiming one.
+    swing_into: str | None = None
+
 
 class LayoutHint(Strict):
     """A room the visitor wants held against a particular outer wall.
@@ -106,6 +112,33 @@ class LayoutHint(Strict):
 
     space_id: str
     wall: Wall
+
+
+class LayoutSwap(Strict):
+    """Two rooms the visitor dragged onto each other, trading rectangles.
+
+    Applied after the solver's own repair pass, so it cannot be quietly undone
+    by the thing it is overruling. Drawing-only, like every other correction.
+    """
+
+    a: str
+    b: str
+
+
+class LayoutNotch(Strict):
+    """A corner of the site rectangle the building does not reach.
+
+    What makes a plan an L rather than a box. Recorded as a corner and a rough
+    size because that is what someone standing in the flat can actually tell
+    you — nobody knows the metreage of the bit that is missing.
+
+    Drawing-only, like `LayoutHint`. It changes which walls face outside, and so
+    which windows the sheet can draw, but it changes no surveyed fact: the
+    visitor already said which walls their windows are on.
+    """
+
+    corner: Literal["northeast", "northwest", "southeast", "southwest"]
+    size: Literal["small", "medium", "large"] = "medium"
 
 
 class SurveyEntry(Strict):
@@ -151,6 +184,44 @@ class SurveyDraft(Strict):
     # Drawing-only corrections from `fpa survey adjust`. Nothing here reaches
     # scoring — `compile.py` does not read them.
     layout_hints: list[LayoutHint] = Field(default_factory=list)
+    layout_notches: list[LayoutNotch] = Field(default_factory=list)
+    layout_swaps: list[LayoutSwap] = Field(default_factory=list)
+
+    # Walls the visitor dragged, as {cut path: fraction}. See `_dissect`: the
+    # key names a node of the dissection's recursion tree, so this stays a
+    # command about the drawing rather than a set of coordinates.
+    #
+    # A hand-edited cut freezes the arrangement — see `layout.build`. Once
+    # somebody has moved a wall on purpose, the solver rearranging the flat
+    # underneath them is not an improvement.
+    layout_cuts: dict[str, float] = Field(default_factory=dict)
+
+    # Cuts the visitor turned the other way, as {cut path: "v" or "h"}. This is
+    # what "rotate a room" comes to in a dissection: a room's rectangle is a
+    # leaf whose shape comes from the chain of cuts above it, so no single one
+    # of them can be turned on its own without leaving a hole. Flipping the cut
+    # that made it turns that room and its neighbour together, exactly.
+    layout_axes: dict[str, str] = Field(default_factory=dict)
+
+    # The outline the visitor dragged, as a rectilinear polygon in [0,1] of its
+    # own bounding box — a shape, not a size, so the plan can still be scaled to
+    # the floor area actually surveyed.
+    #
+    # Separate from `layout_notches` on purpose, and it wins when both are set.
+    # The question is a *description* ("the north-east corner is missing, about
+    # medium"), which leaves the solver free to pick the bite's proportions —
+    # worth sixteen to thirty-one points of drawable doors, so not a freedom to
+    # give up. Dragging a corner is a *specification*, and it overrides.
+    layout_outline: list[list[float]] = Field(default_factory=list)
+
+    # Whether the shape question has been put. "They said it is a rectangle" and
+    # "nobody asked" are both an empty `layout_notches`, and the difference
+    # decides whether the canvas keeps offering the question.
+    layout_shape_asked: bool = False
+
+    # The arrangement the visitor last saw, so reopening a draft does not
+    # rearrange the flat under them. Also drawing-only.
+    layout_order: list[str] = Field(default_factory=list)
     stairs: list[SurveyStair] = Field(default_factory=list)
     level_changes: list[SurveyLevelChange] = Field(default_factory=list)
 

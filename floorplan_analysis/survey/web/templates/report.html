@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}گزارش برداشت{% endblock %}
+{% block content %}
+<p class="steps"><a href="{{ base }}">بازگشت به نقشه</a></p>
+<h1>گزارش</h1>
+
+<div class="card">
+  {% if report.overall.score is not none %}
+    <div class="score">{{ fa.num(report.overall.score) }}</div>
+    <div class="band">{{ report.overall.band }}</div>
+  {% else %}
+    <p>هیچ دسته‌ای امتیاز نگرفت — داده‌ی کافی ثبت نشده است.</p>
+  {% endif %}
+  <table>
+    {% for c in report.categories %}
+      <tr><td>{{ fa.CATEGORY.get(c.category, c.category) }}</td>
+      <td>{% if c.score is none %}داده‌ی ناکافی{% else %}{{ fa.num(c.score) }}{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<h2>چه چیزی جا مانده</h2>
+<div class="card">
+  {% if gaps %}
+    {% for gap in gaps %}
+      <div class="gap {{ gap.severity }}"><span>{{ gap.marker }}</span><span>{{ gap.text }}</span></div>
+    {% endfor %}
+  {% else %}<p>چیزی جا نمانده.</p>{% endif %}
+</div>
+
+<h2>نقشه‌ی نهایی</h2>
+<div class="card">
+  <img class="plan" src="{{ base }}/plan.png" alt="نقشه">
+  <p><a href="{{ base }}/draft.json">دانلود فایل برداشت (JSON)</a></p>
+</div>
+{% endblock %}

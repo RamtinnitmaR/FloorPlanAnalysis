@@ -1,3 +1,23 @@
+"""The two hand-written plans the suite scores against, as extractor output.
+
+Every deterministic test starts here rather than from an image: these are the
+`PassA`/`PassB`/`PassC` a perfect extraction would have produced, so derivation,
+the graph, all five scorers and household fit can be tested with no model, no
+network and no fixture JSON to keep in sync.
+
+`plan()` is a 14-space imperial house — the one the README's golden scores are
+quoted from. `iranian_plan()` is its Persian counterpart and carries the
+distinctions that only exist on an Iranian plan.
+
+**Both are golden.** `tests/test_scoring.py` pins exact category scores against
+them, so editing a room, an opening or a window count here will fail tests
+somewhere else — which is the point. Add a space rather than repurposing one,
+unless the change is what you are testing.
+
+The helpers below are terse on purpose: a plan is 14 rooms and 13 openings, and
+at one line each the shape of the house stays readable in the source.
+"""
+
 from floorplan_analysis.schemas import *
 
 def sp(i, t, dim, bbox=(0,0,.1,.1), label=None, conf=0.9):
@@ -13,6 +33,18 @@ def env(i, walls, opens, fx=None):
         fixtures=fx or [])
 
 def plan():
+    """A 14-space imperial house: three bedrooms, an office, a garage.
+
+    Built to exercise every scorer rather than to be typical. It has a split
+    plan (the master off the foyer, the other two down a hall), an open
+    kitchen–dining–living chain, an ensuite reachable only through the master,
+    a garage entered through the laundry, and one interior bathroom with no
+    exterior wall at all. Every room carries a printed dimension, so the
+    coverage gate passes everywhere and a `null` category in a test means a real
+    fault rather than missing evidence.
+
+    No north arrow: the report has to say it took the top as north.
+    """
     a = PassA(plan=PlanInfo(level='main', unit_system='imperial',
         printed_overall_dimensions=["64'-0\"", "49'-0\""],
         stated_total_area=StatedArea(text=None, value_sqm=None),
