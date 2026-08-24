@@ -8,12 +8,16 @@ drawing cannot describe something that is not in the extracted data.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .extract import prompts
-from .extract.client import ExtractionClient
 from .schemas import CategoryScore, Derived, HouseholdFit, OverallScore, PlanInfo
 from .validate import ValidationResult, validate
+
+if TYPE_CHECKING:  # pragma: no cover
+    # Only ever an annotation here. Importing it for real would pull the whole
+    # provider stack — google-genai, httpx — into anything that merely wants to
+    # build a payload, and `build_payload` never talks to a model.
+    from .extract.client import ExtractionClient
 
 MAX_ATTEMPTS = 2
 
@@ -69,6 +73,10 @@ def generate(
     report that is one sentence short beats a report with an invented dimension
     in it.
     """
+    # Local, so that importing this module costs nothing: by the time there is
+    # a client to call, the provider stack is already loaded anyway.
+    from .extract import prompts
+
     retry_note: str | None = None
     result: ValidationResult | None = None
 

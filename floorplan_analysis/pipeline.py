@@ -11,13 +11,10 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
 
 from . import derive, narrative as narrative_mod, report as report_mod
 from .cache import Cache
-from .extract.client import ExtractionClient
-from .extract.passes import run_all
-from .ingest import Ingested, ingest
 from .normalize import DimensionLog
 from .schemas import (
     ImageMeta,
@@ -33,6 +30,14 @@ from .schemas import (
 from .scoring.categories import score_all
 from .scoring.household import evaluate as evaluate_fit
 from .scoring.overall import overall as compute_overall
+
+if TYPE_CHECKING:  # pragma: no cover
+    # Deliberately not imported at module scope. `score_passes` takes a client
+    # only to add the narrative, so scoring an already-extracted plan — which is
+    # what the survey path does — needs no provider stack at all. Importing it
+    # here would put google-genai and httpx behind every `import pipeline`.
+    from .extract.client import ExtractionClient
+    from .ingest import Ingested
 
 Progress = Callable[[str], None] | None
 
@@ -80,6 +85,10 @@ def _extract(
             )
             if artifact is not None
         }
+
+    # Local, and below the cache check on purpose: a fully cached extraction
+    # returns above without ever loading the provider stack.
+    from .extract.passes import run_all
 
     # Written the instant each pass lands rather than after all four, so a
     # failure late in the chain does not discard what was already paid for.
@@ -213,6 +222,10 @@ def analyze(
     note = on_progress or _noop
     cache = cache or Cache()
 
+    # Local: reading an image is the one thing that needs Pillow, and scoring an
+    # already-extracted plan never gets here.
+    from .ingest import ingest
+
     ingested = ingest(image_path)
     note(f"تصویر با ضلع بزرگ {ingested.meta.long_edge_px} پیکسل خوانده شد، sha {ingested.sha256[:12]}")
     for warning in ingested.warnings:
@@ -237,7 +250,10 @@ def analyze(
     )
 
     # Constructed here rather than at the top of the function so that a cached
-    # report still costs no credentials at all.
+    # report still costs no credentials at all — and imported here for the same
+    # reason, so that a cached report costs no provider stack either.
+    from .extract.client import ExtractionClient
+
     client = client or ExtractionClient(provider=provider)
     note(f"زنجیره‌ی سرویس‌دهنده: {' ← '.join(client.providers)}")
     pass_a, pass_b, pass_c = _extract(client, ingested, cache, use_cache, note)
@@ -287,6 +303,10 @@ def rescore(
 
     note(f"امتیازدهی دوباره‌ی {resolved[:12]} از روی استخراج کش‌شده")
     if with_narrative:
+        # Only the narrative needs a model, so `rescore(..., with_narrative=False)`
+        # stays credential-free and provider-free.
+        from .extract.client import ExtractionClient
+
         client = client or ExtractionClient(provider=provider)
     else:
         client = None
