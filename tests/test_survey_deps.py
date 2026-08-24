@@ -20,7 +20,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-# Everything the canvas needs to draw a page and apply an answer.
+# Everything the canvas needs to draw a page, apply an answer, and score.
 SURVEY_PATH = (
     "floorplan_analysis.fa",
     "floorplan_analysis.survey.model",
@@ -31,6 +31,11 @@ SURVEY_PATH = (
     "floorplan_analysis.survey.script",
     "floorplan_analysis.survey.web.canvas",
     "floorplan_analysis.survey.web.context",
+    # Scoring belongs here as of the lazy-import change: a draft goes through
+    # `pipeline.score_passes` without a client, and every provider- and
+    # image-touching import along that chain is now deferred to the call that
+    # actually needs one.
+    "floorplan_analysis.survey.score",
 )
 
 # Pillow is deliberately in here: `survey/render.py` needs it, but the canvas
@@ -61,14 +66,33 @@ def test_the_canvas_needs_nothing_but_pydantic() -> None:
     assert "pydantic" in loaded
 
 
-def test_scoring_a_draft_still_costs_the_extraction_stack() -> None:
-    """The counter-example, recorded rather than fixed.
+def test_analysing_an_image_still_pays_for_what_it_uses() -> None:
+    """The other side of the line, so the deferral above cannot go too far.
 
-    `survey/score.py` imports `ExtractionClient` at module scope for a type it
-    only uses when asked for a narrative, so scoring — which needs no model
-    call at all — drags in the whole extraction stack anyway. A host that wants
-    the report page pays for it today. Making the import lazy would move
-    `score` into the set above; until then this test says which side it is on,
-    so the day it moves is a deliberate one.
+    `analyze()` genuinely needs the provider stack and Pillow, and the lazy
+    imports are an optimisation for callers that never reach it — not a claim
+    that the extraction path is free. If this ever fails, an import was deferred
+    past the point where it is actually used and the failure will surface as an
+    ImportError inside a vision pass rather than at startup.
     """
-    assert _imports(("floorplan_analysis.survey.score",)) & {"google", "httpx"}
+    loaded = _imports(("floorplan_analysis.pipeline",))
+    assert not loaded & {"google", "httpx", "PIL"}, (
+        "importing the pipeline should stay cheap; it pulled in "
+        + ", ".join(sorted(loaded & {"google", "httpx", "PIL"}))
+    )
+
+    program = (
+        "import floorplan_analysis.pipeline as p, inspect, sys\n"
+        # Reaching into the function bodies is the only way to check a deferred
+        # import without paying for it: calling analyze() would need a key.
+        "src = inspect.getsource(p)\n"
+        "assert 'from .extract.client import ExtractionClient' in src\n"
+        "assert 'from .extract.passes import run_all' in src\n"
+        "assert 'from .ingest import ingest' in src\n"
+        "print('ok')"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", program], capture_output=True, text=True
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "ok"

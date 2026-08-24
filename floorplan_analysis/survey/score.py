@@ -12,11 +12,18 @@ the reader and the narrative model both see it.
 
 from __future__ import annotations
 
-from ..extract.client import ExtractionClient
+from typing import TYPE_CHECKING
+
 from ..pipeline import score_passes
 from ..schemas import Profile, Report
 from . import compile as compile_mod
 from .model import SurveyDraft
+
+if TYPE_CHECKING:  # pragma: no cover
+    # An annotation only. Scoring a draft is arithmetic — no image, no model, no
+    # credentials — and this module stays importable without a provider stack so
+    # that a host application can score without depending on one.
+    from ..extract.client import ExtractionClient
 
 
 def score(
