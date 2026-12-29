@@ -171,8 +171,15 @@ class Scene(Strict):
 
     @property
     def measurable(self) -> bool:
-        """Only a full sphere: a phone's panorama has no floor to measure on."""
-        return not self.sweep and self.hfov >= 359 and self.pitch_min <= -75
+        """All the way round, and down to where the walls meet the floor.
+
+        A phone's ordinary panorama is neither. A sphere made by a phone app
+        often misses the last of the floor under the photographer, and that is
+        fine: at 55 degrees down the foot of any wall a metre away is in it. On
+        the sample rooms the first guess is as good there as with the lot, and
+        clearly worse five degrees short of it.
+        """
+        return not self.sweep and self.hfov >= 359 and self.pitch_min <= -55
 
 
 class Tour(Strict):

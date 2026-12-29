@@ -242,6 +242,17 @@ def test_a_phone_panorama_gets_arrows_and_no_plan():
     assert any("پانورامای گوشی نقشه درنمی‌آید" in g.text for g in checklist.check(tour))
 
 
+@pytest.mark.parametrize("hfov, down, enough", [
+    (360.0, -90.0, True),    # a 360° camera
+    (360.0, -65.0, True),    # a phone app's sphere, open under the photographer
+    (360.0, -40.0, False),   # round the horizon only: no floor to speak of
+    (240.0, -90.0, False),   # part of the way round
+])
+def test_a_sphere_made_with_a_phone_can_be_measured(hfov, down, enough):
+    scene = photo(Tour(edit_id="x" * 12), hfov=hfov, pitch_min=down, pitch_max=-down)
+    assert scene.measurable is enough
+
+
 def test_the_height_of_the_lens_scales_everything_and_moves_nothing():
     tour, scenes = marked_home()
     before = [(a.to, round(a.yaw)) for a in geometry.arrows(tour, scenes["hall"])]

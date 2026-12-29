@@ -340,7 +340,8 @@ in the tour.
 result. A photo-sphere app gives part of one. A phone's ordinary panorama mode
 gives a sweep with no ceiling or floor. It is accepted because every agent
 already has it, and makes a tour with arrows but no plan: there is no floor in it
-to measure. Everything is re-encoded on upload, which also drops the GPS
+to measure. A photo sphere taken with a phone does make a plan, as long as it goes
+all the way round and at least 55° down. Everything is re-encoded on upload, which also drops the GPS
 position phones write into the file: a tour is a public page.
 
 ### Putting it in another application
@@ -603,7 +604,8 @@ fpa survey serve --tours .fpa-tours     # برداشت و تور در یک جا
 
 مقیاس نقشه از ارتفاع لنز می‌آید. آن را در بخش «نقشه» درست وارد کنید: ده درصد خطا
 در آن، ده درصد خطا در همه‌ی اندازه‌هاست. با پانورامای گوشی هم می‌شود تور ساخت،
-ولی چون کف اتاق در آن پیدا نیست نقشه ندارد. اگر خانه را قبلاً با `fpa survey`
+ولی چون کف اتاق در آن پیدا نیست نقشه ندارد. عکس کره‌ای کامل (Photo Sphere) که با
+اپ گوشی گرفته شود نقشه هم می‌دهد. اگر خانه را قبلاً با `fpa survey`
 برداشت کرده‌اید، دکمه‌ی «ساخت یا ادامه‌ی تور» در صفحه‌ی گزارش، تور را با همان نقشه
 شروع می‌کند.
 
@@ -1546,7 +1548,7 @@ corpus.
 .venv/bin/pytest
 ```
 
-484 tests, all offline — no API key needed. Model calls go through a fake client
+488 tests, all offline — no API key needed. Model calls go through a fake client
 returning fixture JSON, and the OpenAI-compatible backend through an httpx mock
 transport, so the request bodies under test are the ones that would go out. The
 suite covers the normalizer format table, graph queries, derived fields, all
