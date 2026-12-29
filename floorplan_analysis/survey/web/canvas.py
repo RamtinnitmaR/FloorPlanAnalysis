@@ -145,18 +145,15 @@ class _Openings:
         self.windows.append(seg)
 
 
-def _collect(draft: SurveyDraft, plan: Layout) -> _Openings:
-    out = _Openings()
+def window_segments(
+    draft: SurveyDraft, plan: Layout
+) -> list[tuple[str, str, Segment]]:
+    """(space id, wall, segment) for every window the plan has room to draw.
 
-    for adjacency in plan.realized:
-        target = adjacency.swing_into
-        into = (
-            swing_side(adjacency.segment, plan.rooms[target])
-            if target in plan.rooms
-            else 1
-        )
-        out.door(plan, adjacency.segment, adjacency.kind, into)
-
+    Public because the virtual tour aims photographs at these, and it has to be
+    aiming at the same windows this draws.
+    """
+    out = []
     for space in draft.spaces:
         if space.id not in plan.rooms:
             continue
@@ -171,7 +168,26 @@ def _collect(draft: SurveyDraft, plan: Layout) -> _Openings:
                 continue
             for index in range(group.count):
                 centre = (index + 1) / (group.count + 1)
-                out.window(plan, sub_segment(edge, centre, WINDOW_WIDTH_M))
+                out.append(
+                    (space.id, group.wall, sub_segment(edge, centre, WINDOW_WIDTH_M))
+                )
+    return out
+
+
+def _collect(draft: SurveyDraft, plan: Layout) -> _Openings:
+    out = _Openings()
+
+    for adjacency in plan.realized:
+        target = adjacency.swing_into
+        into = (
+            swing_side(adjacency.segment, plan.rooms[target])
+            if target in plan.rooms
+            else 1
+        )
+        out.door(plan, adjacency.segment, adjacency.kind, into)
+
+    for _, _, segment in window_segments(draft, plan):
+        out.window(plan, segment)
 
     entry = draft.entry_id("front")
     if entry and entry in plan.rooms:
@@ -315,8 +331,14 @@ def svg(
     selected: str | None = None,
     *,
     height_px: int = 460,
+    editable: bool = True,
 ) -> str:
-    """The whole plan as one SVG element, with each room a link."""
+    """The whole plan as one SVG element, with each room a link.
+
+    `editable=False` is the plan for somebody who is only looking: no drag
+    handles, no "you have not answered this yet" colouring, and rooms that are
+    groups rather than links, since `?room=` means nothing outside the canvas.
+    """
     if not plan.rooms:
         return (
             f'<svg class="canvas" viewBox="0 0 10 6" height="{height_px}" '
@@ -351,9 +373,9 @@ def svg(
         classes = ["room"]
         if space.id == selected:
             classes.append("selected")
-        if not space.has_size or not space.envelope_checked:
+        if editable and (not space.has_size or not space.envelope_checked):
             classes.append("incomplete")
-        if space.id in lost:
+        if editable and space.id in lost:
             classes.append("window-lost")
 
         name = fa.space_name(space.label, space.type)
@@ -362,9 +384,9 @@ def svg(
 
         # The room is the link. A tap anywhere inside it selects it, which is
         # the whole interaction on a phone.
+        tag = f'a href="?room={space.id}"' if editable else "g"
         out.append(
-            f'<a href="?room={space.id}" class="{" ".join(classes)}" '
-            f'data-room="{space.id}">'
+            f'<{tag} class="{" ".join(classes)}" data-room="{space.id}">'
         )
         out.append(
             f'<rect x="{rect.x0:.3f}" y="{rect.y0:.3f}" '
@@ -393,7 +415,7 @@ def svg(
                 f'dominant-baseline="middle" class="area">'
                 f"{escape(area_text)}</text>"
             )
-        out.append("</a>")
+        out.append("</a>" if editable else "</g>")
 
     # Layers two and three take no clicks at all. Without this the walls and
     # the door arcs sit over the links and swallow taps meant for the room.
@@ -408,7 +430,7 @@ def svg(
     # Drag handles, last and on top. Invisible until touched, but they take
     # pointer events, which is why they cannot live in the layer above that is
     # explicitly deaf to them.
-    if plan.handles:
+    if editable and plan.handles:
         out.append('<g class="handles">')
         for handle in plan.handles:
             block = handle.block
@@ -432,7 +454,7 @@ def svg(
     # back to the surveyed floor area, so the drag provably cannot change
     # anything, and a control that does nothing is worse than no control. The
     # shape question is what puts the first step in the outline.
-    if len(plan.outline) > 4:
+    if editable and len(plan.outline) > 4:
         out.append('<g class="outline-handles">')
         points = plan.outline
         for index, (x, y) in enumerate(points):

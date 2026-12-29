@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}تور مجازی تازه{% endblock %}
+{% block content %}
+<h1>تور مجازی تازه</h1>
+<p class="lede">
+  از هر اتاق یک عکس ۳۶۰ درجه بگیرید؛ فلش‌های رفتن از اتاقی به اتاق دیگر را خودمان
+  از روی نقشه می‌سازیم.
+</p>
+{% if problem == "key" %}<div class="notice warning">رمز درست نیست.</div>{% endif %}
+{% if problem == "draft" %}<div class="notice warning">فایل برداشت خوانده نشد؛ همه‌ی محتوایش را بچسبانید.</div>{% endif %}
+<form method="post" action="{{ base }}/tours" class="card">
+  <div class="field">
+    <label class="qtext" for="title">عنوان ملک</label>
+    <input type="text" id="title" name="title" maxlength="120" placeholder="مثلاً آپارتمان ۱۱۰ متری سعادت‌آباد">
+  </div>
+  <div class="field">
+    <label class="qtext" for="draft">فایل برداشت پلان (اختیاری)</label>
+    <p class="hint">محتوای JSON برداشت را بچسبانید. بدون آن تور نقشه ندارد و فلش‌ها را باید دستی بگذارید.</p>
+    <input type="text" id="draft" name="draft" dir="ltr" placeholder='{"property_type": ...}'>
+  </div>
+  {% if needs_token %}
+  <div class="field">
+    <label class="qtext" for="key">رمز سرور</label>
+    <input type="password" id="key" name="key" dir="ltr" autocomplete="off" required>
+  </div>
+  {% endif %}
+  <button type="submit">بساز</button>
+</form>
+{% endblock %}

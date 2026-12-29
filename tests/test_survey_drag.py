@@ -131,7 +131,7 @@ def _four_room_flat(site: Site) -> str:
 class Browser:
     """Just enough of the DevTools protocol to move a finger."""
 
-    def __init__(self):
+    def __init__(self, *flags: str):
         self.profile = tempfile.mkdtemp(prefix="fpa-chrome-")
         self.port = _free_port()
         self.process = subprocess.Popen(
@@ -141,6 +141,7 @@ class Browser:
                 "--disable-background-networking", "--window-size=900,1400",
                 f"--user-data-dir={self.profile}",
                 f"--remote-debugging-port={self.port}",
+                *flags,
                 "about:blank",
             ],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

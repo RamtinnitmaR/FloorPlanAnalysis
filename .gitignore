@@ -28,3 +28,4 @@ venv/
 .idea/claudeCodeEditorTabs.xml
 
 .fpa-surveys/
+.fpa-tours/

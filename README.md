@@ -276,7 +276,7 @@ protects a room's real proportions instead of maximising round-trip fidelity.
 | `survey/web/app.py` | the canvas routes: answers, corrections, the report, the PNG. Every route stateless |
 | `survey/web/canvas.py` | the layout as clickable SVG — every room an `<a>`, the selection a CSS class |
 | `survey/web/store.py` | drafts on disk under an unguessable id |
-| `survey/web/templates/` | Jinja, Persian, RTL. `canvas.html` holds the project's only JavaScript |
+| `survey/web/templates/` | Jinja, Persian, RTL. `canvas.html` holds the survey's only JavaScript |
 
 The dependency runs one way. The draft does carry the corrections — hints,
 swaps, notches, cut fractions, the outline — but `compile.py` imports only
@@ -285,6 +285,125 @@ imported by the drawing and the canvas alone. That is what makes "a correction
 cannot change a score" a structural fact rather than a promise, and it is the
 reason the two are testable against each other: the same draft has to score
 identically before and after any amount of dragging.
+
+## A virtual tour of a home
+
+A 360° photograph per room, arrows on the floor from room to room, and the floor
+plan in the corner showing where you are and which way you are looking. The
+buyer opens a link or sees it inside the listing; the agent builds it from a
+phone, standing in the flat.
+
+```sh
+pip install -e ".[web]"
+
+fpa tour serve --store samples/tours    # the sample: http://127.0.0.1:8001/v/Rrm0WUD3ZsebsOS6
+fpa tour serve                          # your own, in .fpa-tours/
+fpa survey serve --tours .fpa-tours     # survey and tour in one place
+fpa tour list                           # every tour, with its edit link
+fpa tour export <id> --out tour.html    # a whole tour in one file, no server
+```
+
+**Nobody needs a floor plan to start.** It is measured from the photographs. A
+360° camera held level sees all of a room's floor at once, and a point on the
+floor is exactly as far away as its angle below the horizon says, so the outline
+of the floor in the picture is the room's plan. For each photograph the agent
+
+1. names the room;
+2. checks the outline drawn over it and pulls any corner that is off. When a sofa
+   hides a corner on the floor, the same corner on the ceiling can be pulled
+   instead;
+3. puts the crosshair on each door and says where it goes.
+
+A door marked from both sides is the same hole in the same wall, which is enough
+to join the two rooms. The flat assembles itself from that, with dimensions, a
+total area, and every arrow in every photograph.
+
+**The first outline is a draft, and is shown as one.** It comes from fitting a box
+to the lines in the picture, with no model, no key and no upload to anyone. The
+direction of the walls is reliably right. On the nine rooms of the sample, where
+the truth is known, 26 of 36 walls came within 30 cm once the ceiling height was
+known from an earlier room, and 20 of 36 before that. Those rooms are rendered;
+real ones are harder. Nothing is built on an outline until the agent accepts it.
+
+**The scale is the height of the lens.** It is the one number no photograph
+contains. Set it once per tour, and use a stand so it is the same in every room:
+ten percent wrong there is ten percent wrong everywhere.
+
+If the flat has been surveyed with `fpa survey`, the tour can start from that plan
+instead, and the agent only aims at one known door per photograph.
+
+**Ordinary photographs** of the listing can be attached to each room. A buyer opens
+them from inside the room or from the plan, and goes from a photograph to the spot
+in the tour.
+
+**Three kinds of photograph.** A 360° camera gives a full sphere and the best
+result. A photo-sphere app gives part of one. A phone's ordinary panorama mode
+gives a sweep with no ceiling or floor. It is accepted because every agent
+already has it, and makes a tour with arrows but no plan: there is no floor in it
+to measure. A photo sphere taken with a phone does make a plan, as long as it goes
+all the way round and at least 55° down. Everything is re-encoded on upload, which also drops the GPS
+position phones write into the file: a tour is a public page.
+
+### Putting it in another application
+
+The tour runs as its own small service, so the application it goes into can be
+written in anything. Create a tour when a property is created, and keep the two
+addresses it answers with:
+
+```sh
+FPA_TOUR_TOKEN=... fpa tour serve --public-url https://tour.example.ir
+
+curl -X POST https://tour.example.ir/api/tours \
+  -H "Authorization: Bearer $FPA_TOUR_TOKEN" -H "Content-Type: application/json" \
+  -d '{"property_id": "1042", "title": "آپارتمان ۱۱۳ متری"}'
+# → {"view_url": ".../v/…", "edit_url": ".../e/…", "json_url": …, "cover_url": …, "published": false, …}
+```
+
+`edit_url` is for the agent and **is the password**: store it on the server and
+never put it in a page a buyer sees. `view_url` is for buyers and answers 404
+until the agent publishes. A tour needs nothing else to start. Pass a survey as
+`"draft"` and it uses that plan instead of measuring one. `GET /api/tours?property_id=1042` finds a tour again.
+
+```html
+<iframe src="{{ property.tour_view_url }}" style="width:100%;height:70vh;border:0"
+  allow="fullscreen; gyroscope; accelerometer; clipboard-write"></iframe>
+<script>
+addEventListener('message', function (e) {
+  if (e.origin !== 'https://tour.example.ir' || e.data.type !== 'fpa:tour') return;
+  // {event: 'enter' | 'leave', scene, room, name, seconds}
+});
+</script>
+```
+
+Those messages say which rooms a buyer lingers in, which is worth more to a
+recommender than a page view. A native app shows `view_url` in a WebView. A
+FastAPI application can skip the second service and include
+`floorplan_analysis.tour.web.app.create_router(TourStore(...), token=...)`.
+
+| Setting | What it does |
+|---|---|
+| `FPA_TOUR_TOKEN` | required to create or list tours. **Set it on the internet**: without it anyone who finds the server can fill its disk |
+| `FPA_TOUR_URL` | the address buyers use, for the links it hands out. Needed behind a proxy |
+
+Tours are folders of JPEGs and one JSON file under `--store`; back that folder
+up. Run one process: the lock that keeps two uploads from overwriting each other
+lives in memory.
+
+| Module | Job |
+|---|---|
+| `tour/model.py` | the tour, and the three angles everything else is written in |
+| `tour/shape.py` | the outline of a room, from its photograph: the geometry, and the first guess |
+| `tour/photoplan.py` | rooms and the doors between them → the assembled, measured plan |
+| `tour/plan.py` | survey draft → a plan, for a flat that was surveyed |
+| `tour/geometry.py` | which way each arrow points, and which way a photograph faces |
+| `tour/images.py` | any of the three kinds of photograph → one clean 2:1 image at several sizes |
+| `tour/edit.py` | what the agent can do to a tour |
+| `tour/checklist.py` | what is still missing before it goes to a buyer |
+| `tour/view.py` | what a buyer receives, field by field, and the one-file export |
+| `tour/store.py` | tours on disk, and the two ids |
+| `tour/web/app.py` | the buyer's page, the agent's page and the API |
+| `tour/web/static/viewer.js` | the viewer: raw WebGL, no library, no build step |
+| `tour/web/static/shape.js` | the outline over the photograph, for the agent to pull into place |
 
 ---
 
@@ -447,6 +566,60 @@ bundler. اتاق را روی اتاق دیگر بکشید تا جایشان ع�
 نیست. نقشه برای دیدن است، و برای سنجیدن خودِ آنالیزور: برداشت را رندر کنید،
 `fpa analyze` را روی خروجی بزنید، و فاصله‌ی دو امتیاز همان هزینه‌ی عبور از تصویر
 است — روی نمونه‌ی مخزن، ۸۲٫۶ مستقیم در برابر ۷۳٫۶ از راه تصویر.
+
+## تور مجازی خانه
+
+برای هر اتاق یک عکس ۳۶۰ درجه، روی زمین فلش‌هایی که از اتاقی به اتاق دیگر
+می‌برند، و گوشه‌ی صفحه نقشه‌ی خانه که نشان می‌دهد کجا ایستاده‌اید و به کدام طرف
+نگاه می‌کنید. خریدار یک لینک باز می‌کند یا تور را داخل خود آگهی می‌بیند؛ مشاور
+آن را با گوشی و در خود ملک می‌سازد.
+
+```sh
+pip install -e ".[web]"
+
+fpa tour serve --store samples/tours    # نمونه: http://127.0.0.1:8001/v/Rrm0WUD3ZsebsOS6
+fpa tour serve                          # تورهای خودتان، در .fpa-tours/
+fpa survey serve --tours .fpa-tours     # برداشت و تور در یک جا
+```
+
+**ساختن یک تور، برای مشاور:**
+
+**نقشه‌ی خانه لازم نیست؛** از روی خود عکس‌های ۳۶۰ ساخته می‌شود.
+
+۱. در صفحه‌ی `/tours` یک تور بسازید و از هر اتاق و راهرو یک عکس ۳۶۰ اضافه کنید.
+دوربین را روی سه‌پایه و در همه‌ی اتاق‌ها به یک ارتفاع بگذارید.
+
+۲. اسم اتاق‌ها را بنویسید.
+
+۳. در هر عکس، خط‌های صورتی باید روی مرز دیوارها با سقف و کف باشند. برنامه جای
+آن‌ها را حدس می‌زند؛ هر گوشه‌ای که جابه‌جاست بکشید و «شکل درست است» را بزنید.
+اگر گوشه‌ی کف پشت مبل مانده، گوشه‌ی سقف را بکشید.
+
+۴. علامت + را وسط هر در ببرید و بگویید به کجا می‌رود، از هر دو طرف در. از همین،
+اتاق‌ها کنار هم چیده می‌شوند و نقشه، ابعاد، متراژ و همه‌ی فلش‌ها ساخته می‌شود.
+
+۵. اگر خواستید عکس‌های معمولی آگهی را هم به هر اتاق اضافه کنید.
+
+۶. «انتشار تور» را بزنید و لینک را بفرستید.
+
+مقیاس نقشه از ارتفاع لنز می‌آید. آن را در بخش «نقشه» درست وارد کنید: ده درصد خطا
+در آن، ده درصد خطا در همه‌ی اندازه‌هاست. با پانورامای گوشی هم می‌شود تور ساخت،
+ولی چون کف اتاق در آن پیدا نیست نقشه ندارد. عکس کره‌ای کامل (Photo Sphere) که با
+اپ گوشی گرفته شود نقشه هم می‌دهد. اگر خانه را قبلاً با `fpa survey`
+برداشت کرده‌اید، دکمه‌ی «ساخت یا ادامه‌ی تور» در صفحه‌ی گزارش، تور را با همان نقشه
+شروع می‌کند.
+
+بخش «چه چیزی مانده» می‌گوید کدام اتاق عکس ندارد یا به جایی راه ندارد. موقعیت
+مکانی‌ای که گوشی داخل عکس می‌نویسد هنگام بارگذاری پاک می‌شود.
+
+**وصل کردن به اپلیکیشن دیگر:** تور یک سرویس کوچک جداست، پس اپلیکیشن شما با هر
+زبانی نوشته شده باشد فرقی نمی‌کند. با `POST /api/tours` برای هر ملک یک تور بسازید
+و دو نشانی‌ای را که برمی‌گرداند نگه دارید: `view_url` برای خریدار (در یک
+`iframe` یا WebView) و `edit_url` برای مشاور. **`edit_url` حکم رمز را دارد** و
+نباید در صفحه‌ای باشد که خریدار می‌بیند. نمونه‌ی کد و تنظیم‌ها در
+[بخش انگلیسی](#putting-it-in-another-application) است. روی اینترنت حتماً
+`FPA_TOUR_TOKEN` را تنظیم کنید؛ بدون آن هر کسی می‌تواند تور بسازد و دیسک را پر
+کند.
 
 ## چه چیزی «ایرانی» است
 
@@ -1375,7 +1548,7 @@ corpus.
 .venv/bin/pytest
 ```
 
-368 tests, all offline — no API key needed. Model calls go through a fake client
+488 tests, all offline — no API key needed. Model calls go through a fake client
 returning fixture JSON, and the OpenAI-compatible backend through an httpx mock
 transport, so the request bodies under test are the ones that would go out. The
 suite covers the normalizer format table, graph queries, derived fields, all
@@ -1397,8 +1570,12 @@ category scores against them, so changing a room there fails tests elsewhere.
 | `test_survey_web.py` | phase 6 — the canvas: the map drives the questions, and no correction moves a score |
 | `test_survey_drag.py` | the gestures, driven by a real Chrome |
 | `test_survey_roundtrip.py` | draft → sheet → vision → report, against a real model |
+| `test_tour_photoplan.py` | a flat put back together from what is marked in its photographs, against where the cameras really stood |
+| `test_tour.py` | arrows against directions worked out by hand, the three kinds of photograph, who may see what |
+| `test_tour_web.py` | the agent's page, the buyer's page and the API |
+| `test_tour_browser.py` | the viewer in a real Chrome: an arrow is drawn on the pixel it points at |
 
-Two of those do not run by default, and both say so rather than passing quietly.
+Three of those do not always run, and all say so rather than passing quietly.
 `test_survey_drag.py` drives Chrome over the DevTools protocol — a pointer
 gesture is the one thing `TestClient` cannot exercise — asserting on the draft
 fetched over HTTP rather than on pixels, and skipping itself when there is no
@@ -1406,6 +1583,11 @@ browser installed. It needs nothing beyond `websockets`, which the `dev` extra
 declares explicitly rather than inheriting from uvicorn by accident. Its third
 test is the important one: every room is an `<a>`, so a drag implementation that
 swallowed taps would be a bad trade, and a click has to stay a click.
+
+`test_tour_browser.py` drives the same Chrome with WebGL in software. The shader
+decides where a pixel of the photograph lands and separate code decides where an
+arrow goes, and nothing outside a browser can say whether the two agree; so it
+paints a dot into a photograph and reads the colour under the arrow.
 
 `test_survey_roundtrip.py` is the only test that calls a real model, and it is
 opt-in with `FPA_ROUNDTRIP=1`. Tests marked `live_provider` keep the ambient
