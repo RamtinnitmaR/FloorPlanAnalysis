@@ -264,6 +264,79 @@ def test_it_can_live_under_a_prefix(tmp_path):
             assert client.get(path).status_code == 200, path
 
 
+# --- a plan from the photographs ------------------------------------------------
+
+
+BOX = [[1.5, -1.2], [1.5, 1.2], [-1.5, 1.2], [-1.5, -1.2]]
+
+
+@pytest.fixture
+def bare(client):
+    """A tour that nobody has a plan for, with two photographs in it."""
+    base = client.post("/tours", data={"title": "بی‌نقشه"}).headers["location"]
+    _upload(client, base, "")
+    _upload(client, base, "")
+    return base
+
+
+def test_a_plan_grows_out_of_what_the_agent_marks(client, store, bare):
+    assert _tour(store, bare).plan is None
+    client.post(f"{bare}/names", data={"ids": ["p1", "p2"], "labels": ["راهرو", "حمام"]})
+    for scene in ("p1", "p2"):
+        answer = client.post(f"{bare}/shape", data={
+            "scene": scene, "outline": json.dumps(BOX), "ceiling": .85, "yaw": 12, "pitch": -4})
+        # Back to the photograph, still looking the same way.
+        assert answer.headers["location"].endswith(f"scene={scene}&yaw=12.00&pitch=-4.00")
+    client.post(f"{bare}/passage", data={"scene": "p1", "to": "p2", "yaw": 90, "kind": "pocket_door"})
+    page = client.get(f"{bare}?scene=p2").text
+    assert "این در به «راهرو» می‌رود" in page
+    client.post(f"{bare}/passage", data={"scene": "p2", "to": "p1", "yaw": 0})
+    tour = _tour(store, bare)
+    assert [r.name for r in tour.plan.rooms] == ["راهرو", "حمام"]
+    # The kind of door is one fact, however many sides it was marked from.
+    assert [d.kind for d in tour.plan.doors] == ["pocket_door"]
+    client.post(f"{bare}/window", data={"scene": "p1", "yaw": -90})
+    assert [w.room for w in _tour(store, bare).plan.windows] == ["p1"]
+    client.post(f"{bare}/window", data={"scene": "p1", "clear": 1})
+    client.post(f"{bare}/passage", data={"scene": "p2", "remove": tour.scenes[1].passages[0].id})
+    tour = _tour(store, bare)
+    assert tour.plan.windows == [] and [r.name for r in tour.plan.rooms] == ["راهرو"]
+
+
+def test_the_server_offers_a_first_outline(client, bare):
+    found = client.get(f"{bare}/guess", params={"scene": "p1"}).json()
+    assert len(found["outline"]) == 4 and found["ceiling"] > 0
+    assert client.get(f"{bare}/guess", params={"scene": "p9"}).status_code == 404
+
+
+@pytest.mark.parametrize("outline", ["nonsense", "[[1,2],[3]]", '[["a","b"]]', "7"])
+def test_a_broken_outline_is_an_answer_and_not_a_crash(client, store, bare, outline):
+    answer = client.post(f"{bare}/shape", data={"scene": "p1", "outline": outline})
+    assert answer.status_code == 400
+    assert _tour(store, bare).plan is None
+
+
+def test_the_camera_height_is_typed_in_centimetres(client, store, bare):
+    client.post(f"{bare}/settings", data={"height_cm": 165})
+    assert _tour(store, bare).camera_height_m == pytest.approx(1.65)
+
+
+def test_ordinary_photographs_reach_the_buyer_and_can_be_taken_back(client, store, bare):
+    files = [("files", ("a.jpg", _photo(size=(2400, 1600)), "image/jpeg"))]
+    client.post(f"{bare}/pictures", data={"scene": "p1"}, files=files)
+    client.post(f"{bare}/publish", data={"on": 1})
+    tour = _tour(store, bare)
+    here = f"/v/{view_id_of(tour.edit_id)}"
+    sent = client.get(f"{here}/tour.json").json()["pictures"]
+    assert [p["scene"] for p in sent] == ["p1"]
+    assert client.get(sent[0]["url"]).status_code == client.get(sent[0]["thumb"]).status_code == 200
+    client.post(f"{bare}/pictures", data={"scene": "p1", "remove": tour.pictures[0].id})
+    assert client.get(sent[0]["url"]).status_code == 404
+    bad = client.post(f"{bare}/pictures", data={"scene": "p1"},
+                      files=[("files", ("a.txt", b"hello", "image/jpeg"))])
+    assert bad.status_code == 400 and "نیست" in bad.text
+
+
 # --- beside the survey --------------------------------------------------------
 
 

@@ -25,6 +25,9 @@ CAMERA_HEIGHT_M = 1.5
 # as lying on the floor just beyond the door, which is where they are going.
 PITCH_RANGE = (-26.0, -9.0)
 
+# A door whose distance nobody knows.
+MARKED_PITCH = -16.0
+
 # Two rooms through the same doorway land on the same spot. Pushed this far
 # apart, their labels can both be read and both be hit with a thumb.
 MIN_SEPARATION_DEG = 18.0
@@ -180,10 +183,17 @@ def arrows(tour: Tour, scene: Scene) -> list[Arrow]:
         for link in scene.links if tour.scene(link.to)
     ]
     here = position(tour, scene)
-    if tour.plan is None or here is None or scene.heading is None:
-        return by_hand
-
     settled = {a.to for a in by_hand} | set(scene.hidden_links) | {scene.id}
+    if tour.plan is None or here is None or scene.heading is None:
+        # Not on a plan, but somebody said where its doors are, and that is
+        # all an arrow needs. It is also all a phone's panorama can ever have.
+        marked = [
+            Arrow(p.to, p.yaw, MARKED_PITCH, "plan")
+            for p in scene.passages if tour.scene(p.to) and p.to not in settled
+        ]
+        _spread(marked)
+        return by_hand + marked
+
     derived: list[Arrow] = []
 
     def add(target: Scene, towards: tuple[float, float]) -> None:
@@ -214,8 +224,29 @@ def arrows(tour: Tour, scene: Scene) -> list[Arrow]:
         open_plan = first is last and first.kind == "open_boundary"
         add(target, position(tour, target) if open_plan else (first.x, first.y))
 
+    # Doors marked in this photograph and not yet in the one beyond. The plan
+    # cannot place that room, and a buyer can walk into it all the same.
+    known = {tour.scene(a.to).room_id for a in derived} - {None}
+    for passage in scene.passages:
+        beyond = tour.scene(passage.to)
+        if beyond and beyond.id not in settled and beyond.room_id not in known:
+            settled.add(beyond.id)
+            derived.append(Arrow(beyond.id, passage.yaw, MARKED_PITCH, "plan"))
+
     _spread(derived)
     return by_hand + derived
+
+
+def arrival(tour: Tour, scene: Scene, to: str) -> float | None:
+    """Which way to face on coming out of a door that was marked on both sides.
+
+    Only needed off the plan: on it, the two headings say the same thing.
+    """
+    there = tour.scene(to)
+    back = next((p for p in there.passages if p.to == scene.id), None) if there else None
+    if back is None or (scene.heading is not None and there.heading is not None):
+        return None
+    return wrap(back.yaw + 180.0)
 
 
 def unreachable(tour: Tour) -> list[Scene]:

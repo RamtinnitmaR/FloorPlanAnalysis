@@ -50,12 +50,16 @@ samples/tours` opens it, at `/v/Rrm0WUD3ZsebsOS6` for a buyer and
 `/e/nemoone-tour-edit` for the agent. The edit id is fixed so the address never
 changes, which also makes it public; every other tour gets a random one.
 
-**The flat does not exist.** Its plan is written by hand in
-`tours/demo_flat.py` and its nine photographs are rendered from that plan by
+**The flat does not exist.** Its rooms are written by hand in
+`tours/demo_flat.py` and its nine photographs are rendered from them by
 `tours/render_demo.py`, with every texture generated in code. There is no
 third-party material in it and nobody's home, so it can be published anywhere.
-Because the camera positions are known exactly, it is also the honest test of
-the arrows: each one has to land on the doorway you can see.
+
+The tour is not given that plan. It gets the photographs and what an agent would
+mark in them, an outline per room and the direction of each door, and measures
+its own. Because every camera position is known exactly, comparing the two is the
+honest test of the method (`tests/test_tour_photoplan.py`). The toilet has no
+photograph and so is missing from the plan, as it would be for anyone.
 
 Rebuilding the photographs needs Blender's Python module and about five minutes
 a room on four cores:

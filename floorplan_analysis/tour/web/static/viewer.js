@@ -47,6 +47,10 @@
     full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.500 1.500M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.500-1.500"/>',
     phone: '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4 9c-1 2-1 4 0 6M20 9c1 2 1 4 0 6"/>',
+    photos: '<rect x="3" y="7" width="14" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10M3 17l4-4 4 4 2-2 4 3"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    next: '<path d="M9 5l7 7-7 7"/>',
     info: '<path d="M12 11v6"/><path d="M12 7.2v.1"/>',
     plan: '<path d="M4 4h16v16H4zM12 4v6M4 13h6M14 13h6M12 17v3"/>'
   };
@@ -106,6 +110,10 @@
     if (!editing) el('p', 'ft-title', heading, tour.title);
     var roomName = el('p', 'ft-room', heading);
     roomName.setAttribute('aria-live', 'polite');
+    var shotsButton = el('button', 'ft-shots', heading);
+    shotsButton.type = 'button';
+    shotsButton.hidden = true;
+    shotsButton.addEventListener('click', function () { openGallery(picturesOf(current.id)[0]); });
     var tools = el('div', 'ft-tools', top);
     var status = el('p', 'ft-status', root);
     status.setAttribute('role', 'status');
@@ -278,6 +286,7 @@
         draw();
         placeMarks();
         turnCone();
+        if (options.onDraw && current) options.onDraw();
       }
       if (again) wake();
     }
@@ -390,6 +399,9 @@
         if (how.link && current && current.heading !== null && scene.heading !== null) {
           next.yaw = wrap(current.heading + how.link.yaw - scene.heading);
           next.pitch = ARRIVE_PITCH;
+        } else if (how.link && how.link.arrive !== null && how.link.arrive !== undefined) {
+          next.yaw = how.link.arrive;
+          next.pitch = ARRIVE_PITCH;
         }
         spin.yaw = spin.pitch = 0;
         glide = null;
@@ -456,6 +468,9 @@
         '. برای چرخیدن کلیدهای جهت را بزنید.');
       roomName.textContent = scene.name;
       if (scene.area) el('span', 'ft-area', roomName, fa(scene.area) + ' متر مربع');
+      var own = picturesOf(scene.id);
+      shotsButton.hidden = !own.length;
+      shotsButton.textContent = fa(own.length) + ' عکس از این اتاق';
       buildMarks(scene);
       if (walk) marks.classList.add('ft-away');
       Object.keys(cards).forEach(function (id) {
@@ -607,36 +622,191 @@
         hideHint();
       });
 
+      if (tour.plan.area) {
+        el('p', 'ft-total', planBox, 'حدود ' + fa(tour.plan.area) +
+          ' متر مربع فضای داخلی، اندازه‌گیری از روی عکس‌ها');
+      }
+      markPictures(svg);
       clearNames(svg);
-      if (editing) dragDot(svg);
+      /* A plan measured from the photographs already knows where each was taken. */
+      if (editing && !tour.plan.area) dragDot(svg);
     }
 
-    /* The canvas writes a room's name in its middle, which is exactly where most
-       photographs are taken from. The dot stays; the name steps aside. */
+    /* How many ordinary photographs each room has, on the room itself. */
+    function markPictures(svg) {
+      tour.scenes.forEach(function (scene) {
+        var own = picturesOf(scene.id);
+        if (!own.length || scene.x === null || editing) return;
+        var badge = document.createElementNS(SVG, 'g');
+        badge.setAttribute('class', 'ft-badge');
+        badge.setAttribute('transform', 'translate(' + (scene.x + 0.5) + ' ' + (scene.y - 0.34) + ')');
+        badge.innerHTML = '<rect x="-.36" y="-.24" width=".72" height=".48" rx=".12"/>' +
+          '<text y=".02" font-size=".34" text-anchor="middle" dominant-baseline="middle"></text>';
+        badge.querySelector('text').textContent = fa(own.length);
+        badge.addEventListener('click', function (event) {
+          event.stopPropagation();
+          openGallery(own[0]);
+        });
+        svg.appendChild(badge);
+      });
+    }
+
+    /* --- ordinary photographs ---------------------------------------------- */
+
+    function picturesOf(id) {
+      return (tour.pictures || []).filter(function (p) { return p.scene === id; });
+    }
+
+    var gallery = null;
+    function openGallery(first) {
+      if (gallery || !first) return;
+      stopAuto();
+      var from = document.activeElement;
+      gallery = el('div', 'ft-gallery', root);
+      gallery.setAttribute('role', 'dialog');
+      gallery.setAttribute('aria-modal', 'true');
+      gallery.setAttribute('aria-label', 'عکس‌های خانه');
+      var bar = el('div', 'ft-gallery-bar', gallery);
+      var name = el('p', 'ft-gallery-name', bar);
+      var visit = el('button', 'ft-visit', bar, 'دیدن در تور ۳۶۰');
+      visit.type = 'button';
+      var shut = button('ft-tool', bar, 'بستن', 'close');
+      /* A native scroller: swiping, momentum and snapping are the browser's. */
+      var reel = el('div', 'ft-reel', gallery);
+      reel.tabIndex = 0;
+      var slides = tour.pictures.map(function (picture) {
+        var slide = el('div', 'ft-slide', reel);
+        var image = el('img', '', slide);
+        image.loading = 'lazy';
+        image.alt = 'عکس ' + scenes[picture.scene].name;
+        image.width = picture.w;
+        image.height = picture.h;
+        image.src = picture.url;
+        return slide;
+      });
+      var at = tour.pictures.indexOf(first);
+      function show() {
+        var picture = tour.pictures[at];
+        name.textContent = scenes[picture.scene].name + ' ';
+        el('span', 'ft-area', name, fa(at + 1) + ' از ' + fa(slides.length));
+      }
+      function step(by, smoothly) {
+        at = clamp(at + by, 0, slides.length - 1);
+        var here = slides[at].getBoundingClientRect(), box = reel.getBoundingClientRect();
+        reel.scrollBy({ left: here.left - box.left, behavior: smoothly && !calm ? 'smooth' : 'auto' });
+        show();
+      }
+      reel.addEventListener('scroll', function () {
+        var middle = reel.getBoundingClientRect().left + reel.clientWidth / 2;
+        slides.forEach(function (slide, i) {
+          var r = slide.getBoundingClientRect();
+          if (r.left <= middle && r.right > middle && i !== at) { at = i; show(); }
+        });
+      });
+      if (slides.length > 1) {
+        /* The page reads right to left, so the next photograph is on the left. */
+        button('ft-step ft-step-next', gallery, 'عکس بعدی', 'back')
+          .addEventListener('click', function () { step(1, true); });
+        button('ft-step ft-step-back', gallery, 'عکس قبلی', 'next')
+          .addEventListener('click', function () { step(-1, true); });
+      }
+      function close() {
+        document.removeEventListener('keydown', keys, true);
+        gallery.remove();
+        gallery = null;
+        if (from && from.focus) from.focus();
+      }
+      function keys(event) {
+        if (event.key === 'Escape') close();
+        else if (event.key === 'ArrowLeft') step(1, true);
+        else if (event.key === 'ArrowRight') step(-1, true);
+        else if (event.key === 'Tab') {
+          var stops = gallery.querySelectorAll('button');
+          var edge = event.shiftKey ? stops[0] : stops[stops.length - 1];
+          if (document.activeElement !== edge) return;
+          stops[event.shiftKey ? stops.length - 1 : 0].focus();
+        } else return;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      document.addEventListener('keydown', keys, true);
+      shut.addEventListener('click', close);
+      visit.addEventListener('click', function () {
+        var id = tour.pictures[at].scene;
+        close();
+        goTo(id);
+      });
+      step(0);
+      shut.focus();
+    }
+
+    /* A plan writes a room's name in its middle, which is exactly where most
+       photographs are taken from. The dot stays; the name moves to the nearest
+       clear spot, and gives up its smaller lines before it gives up on that. */
     function clearNames(svg) {
       svg.querySelectorAll('[data-room]').forEach(function (g) {
-        var texts = g.querySelectorAll('text'), box = g.querySelector('rect');
-        if (!texts.length) return;
-        var x = Number(texts[0].getAttribute('x')), y = Number(texts[0].getAttribute('y'));
-        var size = Number(texts[0].getAttribute('font-size')) || 0.45;
-        var last = Number(texts[texts.length - 1].getAttribute('y'));
-        var top = Number(box.getAttribute('y')), bottom = top + Number(box.getAttribute('height'));
-        var near = tour.scenes.filter(function (s) {
-          return s.room === g.dataset.room && s.x !== null && Math.abs(s.x - x) < 1.6 &&
-            s.y > y - 0.6 && s.y < last + 0.35;
-        })[0];
-        if (!near) return;
-        function aside(end) {
-          var below = near.y + 0.24 + 0.85 * size - y, above = near.y - 0.42 - end;
-          return end + below + 0.15 < bottom ? below : y + above - 0.3 > top ? above : null;
+        var texts = Array.prototype.slice.call(g.querySelectorAll('text'));
+        var box = g.querySelector('rect,polygon');
+        var taken = [];
+        tour.scenes.forEach(function (s) {
+          if (s.room !== g.dataset.room || s.x === null) return;
+          taken.push([s.x - 0.32, s.y - 0.32, s.x + 0.32, s.y + 0.32]);
+          if (picturesOf(s.id).length) taken.push([s.x + 0.1, s.y - 0.64, s.x + 0.92, s.y - 0.04]);
+        });
+        if (!texts.length || !taken.length) return;
+
+        function read(node, name) { return Number(node.getAttribute(name)); }
+        var walls;
+        if (box.tagName === 'polygon') {
+          walls = box.getAttribute('points').split(' ').map(function (p) { return p.split(',').map(Number); });
+        } else {
+          var bx = read(box, 'x'), by = read(box, 'y');
+          var right = bx + read(box, 'width'), bottom = by + read(box, 'height');
+          walls = [[bx, by], [right, by], [right, bottom], [bx, bottom]];
         }
-        var shift = aside(last);
-        if (shift === null) {
-          /* Too small for a name, an area and a dot. The area is by the title. */
-          texts.forEach(function (t, i) { if (i) t.style.display = 'none'; });
-          shift = aside(y) || 0;
+        function inside(x, y) {
+          return walls.reduce(function (yes, a, i) {
+            var b = walls[(i + 1) % walls.length];
+            return (a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]
+              ? !yes : yes;
+          }, false);
         }
-        texts.forEach(function (t) { t.setAttribute('transform', 'translate(0 ' + shift.toFixed(3) + ')'); });
+        var xs = walls.map(function (p) { return p[0]; }), ys = walls.map(function (p) { return p[1]; });
+        var spanX = Math.max.apply(null, xs) - Math.min.apply(null, xs);
+        var spanY = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+
+        while (texts.length) {
+          var x = read(texts[0], 'x'), size = read(texts[0], 'font-size') || 0.45;
+          var half = Math.max.apply(null, texts.map(function (t) {
+            return t.textContent.length * (read(t, 'font-size') || 0.45) * 0.24;
+          }));
+          var top = read(texts[0], 'y') - size * 0.6;
+          var low = read(texts[texts.length - 1], 'y') + (read(texts[texts.length - 1], 'font-size') || 0.45) * 0.55;
+          var best = null;
+          for (var dx = -spanX / 2; dx <= spanX / 2; dx += 0.12) {
+            for (var dy = -spanY / 2; dy <= spanY / 2; dy += 0.08) {
+              var far = Math.hypot(dx, dy);
+              if (best && far >= best[2]) continue;
+              var l = x - half + dx, r = x + half + dx, t = top + dy, b = low + dy;
+              if (!inside(l, t) || !inside(r, t) || !inside(l, b) || !inside(r, b)) continue;
+              if (taken.some(function (o) { return l < o[2] && r > o[0] && t < o[3] && b > o[1]; })) continue;
+              best = [dx, dy, far];
+            }
+          }
+          if (best) {
+            texts.forEach(function (node) {
+              node.setAttribute('transform', 'translate(' + best[0].toFixed(3) + ' ' + best[1].toFixed(3) + ')');
+            });
+            return;
+          }
+          if (texts.length === 1) {
+            if (size < 0.24) return;   // a cupboard: under the dot, then
+            texts[0].setAttribute('font-size', size * 0.85);
+            continue;
+          }
+          texts.pop().style.display = 'none';
+          if (texts.length === 1) texts[0].setAttribute('y', (Math.min.apply(null, ys) + spanY / 2).toFixed(3));
+        }
       });
     }
 
@@ -954,6 +1124,11 @@
         sensorButton.setAttribute('aria-pressed', 'false');
         sensorButton.addEventListener('click', function () { sensor ? stopSensor() : startSensor(); });
       }
+      if ((tour.pictures || []).length) {
+        button('ft-tool', tools, 'عکس‌های خانه', 'photos').addEventListener('click', function () {
+          openGallery((current && picturesOf(current.id)[0]) || tour.pictures[0]);
+        });
+      }
       if (options.share) {
         button('ft-tool', tools, 'کپی لینک تور', 'link').addEventListener('click', function () {
           var url = options.share + (current ? '#' + current.id : '');
@@ -1037,6 +1212,10 @@
       lookAt: lookAt,
       view: function () { return { scene: current && current.id, yaw: wrap(view.yaw), pitch: view.pitch }; },
       at: unproject,
+      /* For `shape.js`, which draws the room's outline over the photograph. */
+      project: project,
+      stage: stage,
+      wake: wake,
       on: function (fn) { listeners.push(fn); },
       destroy: function () {
         dead = true;

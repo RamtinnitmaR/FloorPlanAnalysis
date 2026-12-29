@@ -14,6 +14,7 @@ import asyncio
 import base64
 import io
 import json
+import math
 import shutil
 import threading
 import time
@@ -86,6 +87,7 @@ def site(template, tmp_path, monkeypatch):
         "view": f"{here}/v/{view_id_of(edit_id)}", "edit": f"{here}/e/{edit_id}",
         "tour": lambda: TourStore(tmp_path / "tours").by_edit_id(edit_id),
         "save": TourStore(tmp_path / "tours").save,
+        "images": TourStore(tmp_path / "tours").folder(view_id_of(edit_id)) / "img",
     }
     server.should_exit = True
     thread.join(timeout=5)
@@ -261,3 +263,112 @@ def test_a_host_page_hears_which_room_is_being_looked_at(site, browser):
 
     event = drive(browser, site["view"] + "#p1", steps, before=source)
     assert (event["event"], event["scene"], event["name"]) == ("enter", "p3", "اتاق خواب")
+
+
+# --- the room's outline, pulled into place --------------------------------------
+
+BOX = [(1.5, -1.2), (1.5, 1.2), (-1.5, 1.2), (-1.5, -1.2)]
+GRIP = """(function (corner, up) {
+  var n = document.querySelectorAll('.fs-grip')[corner * 2 + up];
+  return n.style.display ? null : [Number(n.getAttribute('cx')), Number(n.getAttribute('cy'))]
+    .map(function (v, i) { return v + document.querySelector('.ft-stage').getBoundingClientRect()[i ? 'top' : 'left']; });
+})(%d, %d)"""
+
+
+@pytest.fixture
+def unplanned(site):
+    """The same photographs in a tour that has no plan, one room shaped."""
+    tour = site["tour"]()
+    tour.plan = None
+    for scene, name in zip(tour.scenes, ("راهرو", "آشپزخانه", "اتاق خواب")):
+        scene.label, scene.links = name, []
+        scene.room_id = scene.heading = scene.x = scene.y = None
+    assert edit.set_shape(tour, tour.scenes[0], BOX, 0.8)
+    edit.add_picture(tour, tour.scenes[0], images.ingest_picture(_panorama(False), site["images"]))
+    edit.add_picture(tour, tour.scenes[1], images.ingest_picture(_panorama(True), site["images"]))
+    site["save"](tour)
+    return site
+
+
+async def _editing(page):
+    await page.until("document.querySelector('[data-mode=done]') && "
+                     "!document.querySelector('[data-mode=done]').hidden")
+    await page.js("document.querySelector('[data-do=edit]').click()")
+
+
+@pytest.mark.parametrize("up", [0, 1], ids=["floor", "ceiling"])
+def test_pulling_a_corner_moves_two_walls_and_keeps_the_room_square(unplanned, browser, up):
+    # Corner 0 is ahead and to the right. The one on the ceiling is the same
+    # corner, for when a sofa stands in front of the one on the floor.
+    height = 0.8 if up else -1.0
+    target = (2.0, -1.6)
+
+    def look(point):
+        return math.degrees(math.atan2(point[0], -point[1])), \
+            math.degrees(math.atan(height / math.hypot(*point)))
+
+    async def steps(page):
+        await _editing(page)
+        await page.look(50, look(BOX[0])[1] * 0.8)
+        start = await page.js(GRIP % (0, up))
+        end = await page.js("(function () { var p = fpaTour.project(%f, %f), "
+                            "r = document.querySelector('.ft-stage').getBoundingClientRect();"
+                            "return [p[0] + r.left, p[1] + r.top]; })()" % look(target))
+        await page.drag(tuple(start), tuple(end))
+        turned = await page.js("fpaTour.view().yaw")
+        await page.js("document.querySelector('[data-do=save]').click()")
+        await page.until("location.search.indexOf('yaw=') > 0")
+        return turned
+
+    assert drive(browser, unplanned["edit"] + "?scene=p1", steps) == pytest.approx(50, abs=.1)
+    saved = unplanned["tour"]().scenes[0].outline
+    assert saved[0] == pytest.approx(target, abs=0.05)
+    assert saved[1] == pytest.approx((target[0], BOX[1][1]), abs=0.05)
+    assert saved[2] == pytest.approx(BOX[2], abs=0.05)
+    assert saved[3] == pytest.approx((BOX[3][0], target[1]), abs=0.05)
+
+
+def test_a_room_that_is_not_a_box_is_tapped_corner_by_corner(unplanned, browser):
+    room = [(2, -1.5), (2, 2), (-1, 2), (-1, 0.5), (-2.2, 0.5), (-2.2, -1.5)]
+
+    async def steps(page):
+        await _editing(page)
+        await page.js("document.querySelector('[data-do=tap]').click()")
+        for i, (x, y) in enumerate(room):
+            # Every other one on the ceiling: whichever can be seen will do.
+            height = 0.8 if i % 2 else -1.0
+            await page.look(math.degrees(math.atan2(x, -y)),
+                            math.degrees(math.atan(height / math.hypot(x, y))))
+            await page.js("document.querySelector('[data-do=corner]').click()")
+        await page.js("document.querySelector('[data-do=finish]').click()")
+        await page.until("location.search.indexOf('yaw=') > 0")
+
+    drive(browser, unplanned["edit"] + "?scene=p1", steps)
+    tour = unplanned["tour"]()
+    for got, want in zip(tour.scenes[0].outline, room):
+        assert got == pytest.approx(want, abs=0.03)
+    assert tour.plan.rooms[0].area_sqm == pytest.approx((3.5 * 4.2 - 1.2 * 1.5) * 2.25, abs=.3)
+
+
+def test_a_new_photograph_is_met_with_a_guess(unplanned, browser):
+    async def steps(page):
+        await page.until("!document.querySelector('[data-mode=pull]').hidden")
+        return await page.js("[document.querySelectorAll('.fs-grip').length, "
+                             "document.getElementById('size').textContent]")
+
+    grips, size = drive(browser, unplanned["edit"] + "?scene=p2", steps)
+    assert grips == 8 and "متر مربع" in size
+
+
+def test_the_photographs_of_a_room_open_from_the_room(unplanned, browser):
+    async def steps(page):
+        await page.js("document.querySelector('.ft-shots').click()")
+        first = await page.js("document.querySelector('.ft-gallery-name').textContent")
+        await page.js("document.querySelector('.ft-step-next').click()")
+        await page.until("document.querySelector('.ft-gallery-name').textContent.indexOf('آشپزخانه') === 0")
+        await page.js("document.querySelector('.ft-visit').click()")
+        await page.until("fpaTour.view().scene === 'p2'")
+        return first, await page.js("document.querySelector('.ft-gallery') === null")
+
+    first, closed = drive(browser, unplanned["view"] + "#p1", steps)
+    assert first.startswith("راهرو") and closed

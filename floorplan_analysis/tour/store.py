@@ -91,7 +91,8 @@ class TourStore:
 
     def forget_image(self, tour: Tour, key: str) -> None:
         """Drop a photograph's files, unless another scene still shows it."""
-        if re.fullmatch(r"[0-9a-f]{20}", key) and all(s.image != key for s in tour.scenes):
+        shown = {s.image for s in tour.scenes} | {p.image for p in tour.pictures}
+        if re.fullmatch(r"[0-9a-f]{20}", key) and key not in shown:
             for path in self.images(tour).glob(f"{key}-*.jpg"):
                 path.unlink(missing_ok=True)
 

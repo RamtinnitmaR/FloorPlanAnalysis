@@ -24,6 +24,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from .model import PICTURE_WIDTH
+
 MAX_BYTES = 80 * 1024 * 1024
 # 16384 × 8192, the largest any consumer camera writes. Checked against the
 # header before a pixel is decoded.
@@ -248,6 +250,21 @@ def ingest(data: bytes, folder: Path, *, sweep_hfov: float | None = None) -> Pan
         key=key, sizes=sizes, hfov=hfov, pitch_min=low, pitch_max=high,
         sweep=sweep, compass=compass,
     )
+
+
+def ingest_picture(data: bytes, folder: Path) -> tuple[str, int, int]:
+    """An ordinary photograph: turned upright, made web-sized, metadata dropped."""
+    opened = _open(data)
+    try:
+        image = ImageOps.exif_transpose(opened).convert("RGB")
+    except Exception as error:  # noqa: BLE001 - truncated files surface here
+        raise BadPanorama("این عکس ناقص است؛ دوباره بفرستید.") from error
+    key = hashlib.sha256(b"picture:" + data).hexdigest()[:20]
+    folder.mkdir(parents=True, exist_ok=True)
+    image.thumbnail((PICTURE_WIDTH, PICTURE_WIDTH), Image.LANCZOS)
+    _write(image, folder / f"{key}-{PICTURE_WIDTH}.jpg", 82)
+    _write(ImageOps.fit(image, THUMB, Image.LANCZOS), folder / f"{key}-thumb.jpg", 78)
+    return key, image.width, image.height
 
 
 def rethumb(folder: Path, key: str, yaw: float) -> None:

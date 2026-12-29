@@ -39,7 +39,96 @@
   <section class="card now" aria-label="این عکس">
     <h2>{{ names[scene.id] }}</h2>
 
-    {% if landmarks %}
+    {% if measured %}
+    <form method="post" action="{{ base }}/room" class="step {% if not scene.label %}todo{% endif %}">
+      {{ here(false) }}
+      <label class="qtext" for="label">اینجا کجاست؟</label>
+      <input type="text" id="label" name="label" list="usual" maxlength="60" value="{{ scene.label or '' }}" placeholder="مثلاً آشپزخانه">
+      {% if tour.scenes|length > 1 %}
+      <select aria-label="آیا این اتاق عکس دیگری هم دارد" id="same" name="same">
+        <option value="">این اتاق فقط همین عکس را دارد</option>
+        {% for s in tour.scenes if s is not sameas scene and not s.same_room %}
+          <option value="{{ s.id }}" {% if scene.same_room == s.id %}selected{% endif %}>همان اتاقِ «{{ names[s.id] }}» است</option>
+        {% endfor %}
+      </select>
+      {% endif %}
+      <button type="submit" class="ghost">ثبت نام</button>
+    </form>
+
+    {% if can_shape %}
+    <form method="post" action="{{ base }}/shape" data-view id="shape" class="step {% if not scene.outline %}todo{% endif %}" hidden>
+      {{ here() }}<input type="hidden" name="outline"><input type="hidden" name="ceiling">
+      <p class="qtext">شکل اتاق <small id="size">{{ size or '' }}</small></p>
+      <div data-mode="done">
+        <button type="button" class="ghost" data-do="edit">ویرایش شکل</button>
+      </div>
+      <div data-mode="wait"><p class="hint">در حال پیدا کردن دیوارها…</p></div>
+      <div data-mode="pull">
+        <p class="hint">خط‌ها باید روی مرز دیوارها با سقف و کف بیفتند. هر گوشه‌ای که جابه‌جاست بکشید.
+        اگر گوشه‌ی کف پشت مبل مانده، گوشه‌ی سقف را بکشید.</p>
+        <label class="hint" for="ceiling">ارتفاع سقف</label>
+        <input type="range" id="ceiling" min="0.3" max="2.6" step="0.005">
+        <button type="submit" data-do="save">شکل درست است</button>
+        <button type="button" class="ghost" data-do="tap">اتاق چهارگوش نیست</button>
+      </div>
+      <div data-mode="tap">
+        <p class="hint">علامت + را به‌ترتیب روی گوشه‌های اتاق ببرید و هر بار دکمه را بزنید؛ گوشه‌ی کف یا
+        گوشه‌ی سقف، هر کدام پیداست.</p>
+        <button type="button" data-do="corner">این یک گوشه است</button>
+        <div class="chips">
+          <button type="button" class="chip" data-do="undo">آخری را بردار</button>
+          <button type="button" class="chip" data-do="finish">گوشه‌ها تمام شد</button>
+          <button type="button" class="chip" data-do="again">از اول، چهارگوش</button>
+        </div>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if tour.scenes|length > 1 %}
+    <div class="step {% if not scene.passages %}todo{% endif %}">
+      <p class="qtext">درها</p>
+      <p class="hint">+ را وسط هر در ببرید و بگویید به کجا می‌رود. فلش‌ها و جای اتاق‌ها کنار هم از همین ساخته می‌شود.</p>
+      {% for s in awaited %}
+        <form method="post" action="{{ base }}/passage" data-view>
+          {{ here() }}<input type="hidden" name="to" value="{{ s.id }}">
+          <button type="submit" class="chip strong">این در به «{{ names[s.id] }}» می‌رود</button>
+        </form>
+      {% endfor %}
+      {% for p in scene.passages %}
+        <form method="post" action="{{ base }}/passage" data-view class="line">
+          {{ here() }}<input type="hidden" name="remove" value="{{ p.id }}">
+          <span>{{ names[p.to] }} <small>{{ dict(kinds).get(p.kind, "در") }}</small></span>
+          <button type="button" class="text" data-look="{{ p.yaw }}">نشان بده</button>
+          <button type="submit" class="text stop">بردار</button>
+        </form>
+      {% endfor %}
+      <form method="post" action="{{ base }}/passage" data-view>
+        {{ here() }}
+        <div class="row">
+          <select name="to" aria-label="این در به کجا می‌رود">
+            {% for s in tour.scenes if s is not sameas scene and s not in awaited %}
+              <option value="{{ s.id }}">به {{ names[s.id] }}</option>
+            {% endfor %}
+          </select>
+          <select name="kind" aria-label="چه جور دری است">
+            {% for value, text in kinds %}<option value="{{ value }}">{{ text }}</option>{% endfor %}
+          </select>
+        </div>
+        <button type="submit" {% if tour.scenes|length - 1 == awaited|length %}disabled{% endif %}>در را بگذار روی +</button>
+      </form>
+      {% if scene.outline %}
+      <form method="post" action="{{ base }}/window" data-view class="line">
+        {{ here() }}
+        <span>پنجره <small>{{ scene.windows|length|fa if scene.windows else "علامت نزده" }}</small></span>
+        {% if scene.windows %}<button type="submit" name="clear" value="1" class="text stop">پاک کن</button>{% endif %}
+        <button type="submit" class="text">بگذار روی +</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if landmarks and not measured %}
     <form method="post" action="{{ base }}/align" data-view class="step {% if scene.heading is none %}todo{% endif %}">
       {{ here() }}
       {% if scene.heading is none %}
@@ -70,8 +159,8 @@
       </div>
     </form>
 
-    <div class="step">
-      <p class="qtext">فلش‌ها</p>
+    <{{ "details" if measured else "div" }} class="step">
+      {% if measured %}<summary>فلش‌ها</summary>{% else %}<p class="qtext">فلش‌ها</p>{% endif %}
       {% for arrow in arrows %}
         <form method="post" action="{{ base }}/unlink" data-view class="line">
           {{ here() }}<input type="hidden" name="to" value="{{ arrow.to }}">
@@ -101,7 +190,28 @@
         <button type="submit">بگذار روی +</button>
       </form>
       {% endif %}
-    </div>
+    </{{ "details" if measured else "div" }}>
+
+    <details class="step" {% if pictures %}open{% endif %}>
+      <summary>عکس‌های معمولی این اتاق{% if pictures %} ({{ pictures|length|fa }}){% endif %}</summary>
+      <p class="hint">عکس‌های خود آگهی. خریدار آن‌ها را از داخل همین اتاق و از روی نقشه باز می‌کند.</p>
+      <div class="thumbs">
+      {% for p in pictures %}
+        <form method="post" action="{{ base }}/pictures" class="picture">
+          {{ here(false) }}<input type="hidden" name="remove" value="{{ p.id }}">
+          <img src="{{ base }}/img/{{ p.image }}-thumb.jpg" alt="" width="96" height="60">
+          <button type="submit" class="text stop">بردار</button>
+        </form>
+      {% endfor %}
+      </div>
+      <form method="post" action="{{ base }}/pictures" enctype="multipart/form-data" class="upload">
+        {{ here(false) }}
+        <label class="chip">افزودن عکس
+          <input type="file" name="files" accept="image/jpeg,image/png,image/webp" multiple required>
+        </label>
+        <noscript><button type="submit">بفرست</button></noscript>
+      </form>
+    </details>
 
     <details class="step">
       <summary>توضیح روی عکس{% if scene.info %} ({{ scene.info|length|fa }}){% endif %}</summary>
@@ -119,22 +229,20 @@
       </form>
     </details>
 
-    <details class="step" {% if tour.plan and not scene.room_id %}open{% endif %}>
-      <summary>اتاق، ترتیب و حذف</summary>
+    <details class="step" {% if not measured and not scene.room_id %}open{% endif %}>
+      <summary>{% if measured %}ترتیب و حذف{% else %}اتاق، ترتیب و حذف{% endif %}</summary>
+      {% if not measured %}
       <form method="post" action="{{ base }}/room" class="row">
         {{ here(false) }}
-        {% if tour.plan %}
         <select name="room_id" aria-label="این عکس کدام اتاق است">
           <option value="">— روی نقشه نیست —</option>
           {% for room in tour.plan.rooms %}
             <option value="{{ room.id }}" {% if room.id == scene.room_id %}selected{% endif %}>{{ room.name }}</option>
           {% endfor %}
         </select>
-        {% else %}
-        <input type="text" name="label" value="{{ scene.label or '' }}" placeholder="نام این نقطه" aria-label="نام این نقطه">
-        {% endif %}
         <button type="submit">ثبت</button>
       </form>
+      {% endif %}
       {% if scene.sweep %}
       <form method="post" action="{{ base }}/sweep">
         {{ here(false) }}
@@ -175,11 +283,12 @@
     {% macro thumbs(scenes) %}
       {% for s in scenes %}
         <a href="{{ base }}?scene={{ s.id }}" {% if scene and s.id == scene.id %}aria-current="true"{% endif %}>
-          <img src="{{ base }}/img/{{ s.image }}-thumb.jpg?{{ s.start_yaw }}" alt="{{ names[s.id] }}" width="96" height="60"></a>
+          <img src="{{ base }}/img/{{ s.image }}-thumb.jpg?{{ s.start_yaw }}" alt="{{ names[s.id] }}" width="96" height="60">
+          </a>
       {% endfor %}
     {% endmacro %}
 
-    {% if tour.plan %}
+    {% if not measured %}
       {% for room in tour.plan.rooms %}
         <div class="roomline">
           <span>{{ room.name }}</span>
@@ -192,15 +301,31 @@
         <div class="roomline"><span>بدون اتاق</span><div class="thumbs">{{ thumbs(loose) }}</div></div>
       {% endif %}
     {% else %}
-      <div class="roomline"><div class="thumbs">{{ thumbs(tour.scenes) }}</div>{{ upload("", "افزودن عکس") }}</div>
+      <p class="hint">از هر اتاق و راهرو دست‌کم یک عکس ۳۶۰، از وسط آن. نقشه‌ی خانه از روی همین عکس‌ها ساخته می‌شود.</p>
+      {% if tour.scenes %}
+      <form method="post" action="{{ base }}/names" class="names">
+        {% if scene %}<input type="hidden" name="scene" value="{{ scene.id }}">{% endif %}
+        <div class="thumbs">
+        {% for s in tour.scenes %}
+          <div><a href="{{ base }}?scene={{ s.id }}" {% if scene and s.id == scene.id %}aria-current="true"{% endif %}>
+            <img src="{{ base }}/img/{{ s.image }}-thumb.jpg?{{ s.start_yaw }}" alt="{{ names[s.id] }}" width="96" height="60"></a>
+            <input type="hidden" name="ids" value="{{ s.id }}">
+            <input type="text" name="labels" list="usual" maxlength="60" value="{{ s.label or '' }}" placeholder="اسم؟" aria-label="اسم {{ names[s.id] }}"></div>
+        {% endfor %}
+        </div>
+        <button type="submit" class="ghost">ثبت اسم‌ها</button>
+      </form>
+      {% endif %}
+      {{ upload("", "افزودن عکس") }}
+      <datalist id="usual">{% for name in usual %}<option value="{{ name }}">{% endfor %}</datalist>
     {% endif %}
 
     <details>
       <summary>چطور عکس ۳۶۰ درجه بگیرم؟</summary>
       <ul class="hint">
         <li><b>دوربین ۳۶۰</b> (اینستا۳۶۰، ریکو تتا): بهترین نتیجه. فایل JPEG خروجی خودش را بفرستید.</li>
-        <li><b>گوشی</b>: حالت «پانوراما» را باز کنید، گوشی را عمودی بگیرید و یک دور کامل بچرخید. سقف و کف دیده نمی‌شود ولی اتاق کامل پیداست.</li>
-        <li>وسط اتاق بایستید، دوربین هم‌قد چشم، درها باز و چراغ‌ها روشن.</li>
+        <li><b>گوشی</b>: حالت «پانوراما» را باز کنید، گوشی را عمودی بگیرید و تا جایی که اجازه می‌دهد بچرخید. تور کار می‌کند ولی سقف و کف پیدا نیست، پس نقشه از آن درنمی‌آید.</li>
+        <li>وسط اتاق، دوربین روی سه‌پایه و در همه‌ی اتاق‌ها به یک ارتفاع، درها باز و چراغ‌ها روشن.</li>
       </ul>
     </details>
   </section>
@@ -213,6 +338,23 @@
       </div>
     {% else %}<p>چیزی نمانده؛ تور آماده است.</p>{% endfor %}
   </section>
+
+  {% if measured and tour.scenes %}
+  <section class="card" aria-label="نقشه">
+    <h2>نقشه</h2>
+    {% if area %}<p>فضای داخلی حدود {{ area|fa }} متر مربع، در {{ tour.plan.rooms|length|fa }} اتاق.</p>
+    {% else %}<p class="hint">با تأیید شکل اولین اتاق، نقشه شروع می‌شود.</p>{% endif %}
+    <form method="post" action="{{ base }}/settings">
+      <input type="hidden" name="scene" value="{{ scene.id if scene else '' }}">
+      <label class="qtext" for="height">ارتفاع لنز دوربین از کف، به سانتی‌متر</label>
+      <p class="hint">همه‌ی اندازه‌ها از روی همین حساب می‌شود. اگر اندازه‌ها ده درصد بزرگ‌اند، این عدد ده درصد زیاد است.</p>
+      <div class="row">
+        <input type="number" id="height" name="height_cm" min="50" max="260" value="{{ (tour.camera_height_m * 100)|round|int }}">
+        <button type="submit">ثبت</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
 
   <section class="card" aria-label="فرستادن برای خریدار">
     <h2>فرستادن برای خریدار</h2>
@@ -245,5 +387,6 @@
 {% block scripts %}
 <script type="application/json" id="data">{{ data|safe }}</script>
 <script src="{{ static }}/viewer.js?v={{ version }}"></script>
+{% if measured %}<script src="{{ static }}/shape.js?v={{ version }}"></script>{% endif %}
 <script src="{{ static }}/editor.js?v={{ version }}"></script>
 {% endblock %}

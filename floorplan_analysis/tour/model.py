@@ -14,6 +14,8 @@ here, so they are named once:
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field
 
 from ..schemas import OpeningKind, SpaceType, Strict, Wall
@@ -30,6 +32,9 @@ class PlanRoom(Strict):
     y0: float
     x1: float
     y1: float
+    # The outline, for a room measured from its photograph. A surveyed room is
+    # always the rectangle above; for these it is the box around the outline.
+    points: list[tuple[float, float]] | None = None
 
 
 class PlanDoor(Strict):
@@ -48,7 +53,12 @@ class PlanWindow(Strict):
 
 
 class TourPlan(Strict):
-    """The floor plan as it stood when the tour was made.
+    """The floor plan, from one of two places.
+
+    `photos` is measured from the photographs by `photoplan.py` and is redrawn
+    whenever one of them changes: it has no other source to disagree with.
+
+    `survey` is the plan as it stood when the tour was made.
 
     A snapshot rather than a reference to the draft. The solver may rearrange an
     unfrozen draft the next time somebody opens it, and a published tour whose
@@ -61,6 +71,7 @@ class TourPlan(Strict):
     windows: list[PlanWindow] = Field(default_factory=list)
     north_known: bool = False
     svg: str
+    source: Literal["survey", "photos"] = "survey"
 
     def room(self, room_id: str | None) -> PlanRoom | None:
         return next((r for r in self.rooms if r.id == room_id), None)
@@ -84,6 +95,34 @@ class InfoPoint(Strict):
     text: str | None = None
 
 
+class Passage(Strict):
+    """A door seen in the photograph, and the photograph that is behind it.
+
+    One direction is enough. The outline knows how far away the wall is, so the
+    agent aims at the middle of a door at any height, once from either side, and
+    those two marks are what the rooms are joined by.
+    """
+
+    id: str
+    to: str
+    yaw: float
+    kind: OpeningKind = "swing_door"
+
+
+# The box an ordinary photograph is fitted into, and part of its file's name.
+PICTURE_WIDTH = 1600
+
+
+class Picture(Strict):
+    """An ordinary photograph of the listing, kept with the room it shows."""
+
+    id: str
+    scene: str
+    image: str
+    width: int
+    height: int
+
+
 class Scene(Strict):
     """One photograph, from one spot."""
 
@@ -103,6 +142,17 @@ class Scene(Strict):
     # True for a sweep, whose `hfov` is an estimate the agent may correct.
     sweep: bool = False
 
+    # The room's floor as the agent confirmed it, in camera heights around the
+    # lens, in the photograph's own frame. See `shape.py`.
+    outline: list[tuple[float, float]] | None = None
+    # From the lens to the ceiling, in the same unit.
+    ceiling: float | None = None
+    passages: list[Passage] = Field(default_factory=list)
+    # The yaw of each window's middle.
+    windows: list[float] = Field(default_factory=list)
+    # Another photograph of the same room, which is the one that shapes it.
+    same_room: str | None = None
+
     heading: float | None = None
     # Metres on the plan. None means "the middle of the room", worked out rather
     # than stored so that refreshing the plan moves it too.
@@ -119,6 +169,11 @@ class Scene(Strict):
     hidden_links: list[str] = Field(default_factory=list)
     info: list[InfoPoint] = Field(default_factory=list)
 
+    @property
+    def measurable(self) -> bool:
+        """Only a full sphere: a phone's panorama has no floor to measure on."""
+        return not self.sweep and self.hfov >= 359 and self.pitch_min <= -75
+
 
 class Tour(Strict):
     # The secret half. On disk, so whoever runs the server can recover a lost
@@ -129,6 +184,10 @@ class Tour(Strict):
     property_id: str | None = None
     draft_id: str | None = None
     plan: TourPlan | None = None
+    # How high the lens was. The scale of a plan measured from photographs, and
+    # the only number in it that nobody can read off the picture.
+    camera_height_m: float = 1.5
+    pictures: list[Picture] = Field(default_factory=list)
     scenes: list[Scene] = Field(default_factory=list)
     start: str | None = None
     published: bool = False
@@ -138,6 +197,11 @@ class Tour(Strict):
 
     def start_scene(self) -> Scene | None:
         return self.scene(self.start) or (self.scenes[0] if self.scenes else None)
+
+    @property
+    def measured(self) -> bool:
+        """Is its plan made from the photographs, or going to be?"""
+        return self.plan is None or self.plan.source == "photos"
 
     def next_scene_id(self) -> str:
         """Never reused after a deletion: links and `#p3` URLs name these."""

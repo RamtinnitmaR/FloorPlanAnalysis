@@ -15,8 +15,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .geometry import arrows, position
-from .model import Scene, Tour
+from .geometry import arrival, arrows, position
+from .model import PICTURE_WIDTH, Scene, Tour
+from .photoplan import floor_area
 from .store import TourStore
 
 STATIC = Path(__file__).parent / "web" / "static"
@@ -44,7 +45,7 @@ def _scene(tour: Tour, scene: Scene, name: str, url: Callable[[str], str]) -> di
         "thumb": url(f"{scene.image}-thumb.jpg"),
         "links": [
             {"to": a.to, "yaw": round(a.yaw, 2), "pitch": round(a.pitch, 2),
-             "hand": a.source == "hand"}
+             "hand": a.source == "hand", "arrive": arrival(tour, scene, a.to)}
             for a in arrows(tour, scene)
         ],
         "info": [
@@ -61,8 +62,19 @@ def payload(tour: Tour, url: Callable[[str], str]) -> dict[str, Any]:
     return {
         "title": tour.title,
         "start": start.id if start else None,
-        "plan": {"svg": tour.plan.svg} if tour.plan else None,
+        "plan": {
+            "svg": tour.plan.svg,
+            # Only a plan measured from the photographs has an area of its own.
+            # A surveyed one repeats what somebody typed in.
+            "area": floor_area(tour.plan) if tour.plan.source == "photos" else None,
+        } if tour.plan else None,
         "scenes": [_scene(tour, s, names[s.id], url) for s in tour.scenes],
+        "pictures": [
+            {"id": p.id, "scene": p.scene, "url": url(f"{p.image}-{PICTURE_WIDTH}.jpg"),
+             "thumb": url(f"{p.image}-thumb.jpg"), "w": p.width, "h": p.height}
+            # In the order the rooms are, whatever order they were uploaded in.
+            for s in tour.scenes for p in tour.pictures if p.scene == s.id
+        ],
     }
 
 

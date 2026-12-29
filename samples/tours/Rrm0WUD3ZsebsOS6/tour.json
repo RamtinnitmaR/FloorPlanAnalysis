@@ -1,205 +1,399 @@
 {
   "edit_id": "nemoone-tour-edit",
-  "title": "آپارتمان نمونه، ۱۱۳ متر، دو خوابه",
+  "title": "آپارتمان نمونه، دو خوابه",
   "property_id": null,
   "draft_id": null,
   "plan": {
     "rooms": [
       {
-        "id": "s01",
+        "id": "p1",
         "name": "ورودی",
         "type": "foyer",
-        "area_sqm": 8.4,
-        "x0": 3.8,
-        "y0": 0.0,
-        "x1": 6.0,
-        "y1": 3.8
+        "area_sqm": 7.8,
+        "x0": 6.64,
+        "y0": 6.14,
+        "x1": 8.74,
+        "y1": 9.84,
+        "points": [
+          [
+            6.64,
+            9.84
+          ],
+          [
+            6.64,
+            6.14
+          ],
+          [
+            8.74,
+            6.14
+          ],
+          [
+            8.74,
+            9.84
+          ]
+        ]
       },
       {
-        "id": "s02",
+        "id": "p2",
         "name": "پذیرایی",
         "type": "reception",
-        "area_sqm": 37.7,
-        "x0": 0.0,
-        "y0": 3.8,
-        "x1": 8.2,
-        "y1": 8.4
+        "area_sqm": 36.5,
+        "x0": 4.414,
+        "y0": 1.52,
+        "x1": 12.514,
+        "y1": 6.02,
+        "points": [
+          [
+            4.414,
+            6.02
+          ],
+          [
+            4.414,
+            1.52
+          ],
+          [
+            12.514,
+            1.52
+          ],
+          [
+            12.514,
+            6.02
+          ]
+        ]
       },
       {
-        "id": "s03",
-        "name": "آشپزخانه",
-        "type": "kitchen",
-        "area_sqm": 14.4,
-        "x0": 0.0,
-        "y0": 0.0,
-        "x1": 3.8,
-        "y1": 3.8
-      },
-      {
-        "id": "s04",
-        "name": "سرویس بهداشتی",
-        "type": "toilet",
-        "area_sqm": 3.0,
-        "x0": 6.0,
-        "y0": 0.0,
-        "x1": 7.6,
-        "y1": 1.9
-      },
-      {
-        "id": "s05",
+        "id": "p5",
         "name": "راهرو",
         "type": "hall",
-        "area_sqm": 6.5,
-        "x0": 6.0,
-        "y0": 1.9,
-        "x1": 9.4,
-        "y1": 3.8
+        "area_sqm": 5.9,
+        "x0": 3.22,
+        "y0": 6.169,
+        "x1": 6.52,
+        "y1": 7.969,
+        "points": [
+          [
+            3.22,
+            7.969
+          ],
+          [
+            3.22,
+            6.169
+          ],
+          [
+            6.52,
+            6.169
+          ],
+          [
+            6.52,
+            7.969
+          ]
+        ]
       },
       {
-        "id": "s06",
+        "id": "p4",
+        "name": "آشپزخانه",
+        "type": "kitchen",
+        "area_sqm": 13.7,
+        "x0": 8.763,
+        "y0": 6.02,
+        "x1": 12.463,
+        "y1": 9.72,
+        "points": [
+          [
+            8.763,
+            9.72
+          ],
+          [
+            8.763,
+            6.02
+          ],
+          [
+            12.463,
+            6.02
+          ],
+          [
+            12.463,
+            9.72
+          ]
+        ]
+      },
+      {
+        "id": "p8",
         "name": "حمام",
         "type": "bathroom",
-        "area_sqm": 3.4,
-        "x0": 7.6,
-        "y0": 0.0,
-        "x1": 9.4,
-        "y1": 1.9
+        "area_sqm": 3.1,
+        "x0": 3.278,
+        "y0": 8.089,
+        "x1": 4.978,
+        "y1": 9.89,
+        "points": [
+          [
+            3.278,
+            9.889
+          ],
+          [
+            3.278,
+            8.089
+          ],
+          [
+            4.978,
+            8.089
+          ],
+          [
+            4.978,
+            9.89
+          ]
+        ]
       },
       {
-        "id": "s07",
+        "id": "p6",
         "name": "اتاق خواب",
         "type": "bedroom",
-        "area_sqm": 20.2,
-        "x0": 8.2,
-        "y0": 3.8,
-        "x1": 12.6,
-        "y1": 8.4
+        "area_sqm": 19.3,
+        "x0": 0.15,
+        "y0": 1.549,
+        "x1": 4.45,
+        "y1": 6.049,
+        "points": [
+          [
+            0.15,
+            6.049
+          ],
+          [
+            0.15,
+            1.549
+          ],
+          [
+            4.45,
+            1.55
+          ],
+          [
+            4.45,
+            6.049
+          ]
+        ]
       },
       {
-        "id": "s08",
+        "id": "p7",
         "name": "اتاق کودک",
         "type": "bedroom",
-        "area_sqm": 12.2,
-        "x0": 9.4,
-        "y0": 0.0,
-        "x1": 12.6,
-        "y1": 3.8
+        "area_sqm": 11.5,
+        "x0": 0.0,
+        "y0": 6.15,
+        "x1": 3.1,
+        "y1": 9.85,
+        "points": [
+          [
+            0.0,
+            9.85
+          ],
+          [
+            0.0,
+            6.15
+          ],
+          [
+            3.1,
+            6.15
+          ],
+          [
+            3.1,
+            9.85
+          ]
+        ]
       },
       {
-        "id": "s09",
+        "id": "p9",
         "name": "بالکن",
         "type": "balcony",
-        "area_sqm": 6.6,
-        "x0": 2.0,
-        "y0": 8.4,
-        "x1": 6.4,
-        "y1": 9.9
+        "area_sqm": 6.0,
+        "x0": 6.183,
+        "y0": 0.0,
+        "x1": 10.483,
+        "y1": 1.4,
+        "points": [
+          [
+            6.183,
+            1.4
+          ],
+          [
+            6.183,
+            0.0
+          ],
+          [
+            10.483,
+            0.0
+          ],
+          [
+            10.483,
+            1.4
+          ]
+        ]
       }
     ],
     "doors": [
       {
-        "a": "s01",
-        "b": "s02",
+        "a": "p1",
+        "b": "p2",
         "kind": "cased_opening",
-        "x": 4.9,
-        "y": 3.8
+        "x": 7.69,
+        "y": 6.08
       },
       {
-        "a": "s02",
-        "b": "s03",
+        "a": "p1",
+        "b": "p5",
+        "kind": "cased_opening",
+        "x": 6.58,
+        "y": 7.069
+      },
+      {
+        "a": "p2",
+        "b": "p4",
         "kind": "open_boundary",
-        "x": 1.9,
-        "y": 3.8
+        "x": 10.611,
+        "y": 6.02
       },
       {
-        "a": "s01",
-        "b": "s04",
-        "kind": "swing_door",
-        "x": 6.0,
-        "y": 0.95
-      },
-      {
-        "a": "s01",
-        "b": "s05",
-        "kind": "cased_opening",
-        "x": 6.0,
-        "y": 2.8499999999999996
-      },
-      {
-        "a": "s05",
-        "b": "s06",
-        "kind": "pocket_door",
-        "x": 8.5,
-        "y": 1.9
-      },
-      {
-        "a": "s05",
-        "b": "s07",
-        "kind": "swing_door",
-        "x": 8.8,
-        "y": 3.8
-      },
-      {
-        "a": "s05",
-        "b": "s08",
-        "kind": "swing_door",
-        "x": 9.4,
-        "y": 2.8499999999999996
-      },
-      {
-        "a": "s02",
-        "b": "s09",
+        "a": "p2",
+        "b": "p9",
         "kind": "sliding_door",
-        "x": 4.2,
-        "y": 8.4
+        "x": 8.305,
+        "y": 1.46
+      },
+      {
+        "a": "p5",
+        "b": "p8",
+        "kind": "pocket_door",
+        "x": 4.123,
+        "y": 8.029
+      },
+      {
+        "a": "p5",
+        "b": "p6",
+        "kind": "swing_door",
+        "x": 3.838,
+        "y": 6.109
+      },
+      {
+        "a": "p5",
+        "b": "p7",
+        "kind": "swing_door",
+        "x": 3.16,
+        "y": 7.069
       }
     ],
     "windows": [
       {
-        "room": "s02",
-        "wall": "west",
-        "x": 0.0,
-        "y": 6.1
-      },
-      {
-        "room": "s02",
-        "wall": "south",
-        "x": 1.0,
-        "y": 8.4
-      },
-      {
-        "room": "s03",
-        "wall": "north",
-        "x": 1.9,
-        "y": 0.0
-      },
-      {
-        "room": "s07",
-        "wall": "south",
-        "x": 10.399999999999999,
-        "y": 8.4
-      },
-      {
-        "room": "s07",
+        "room": "p2",
         "wall": "east",
-        "x": 12.6,
-        "y": 6.1
+        "x": 12.514,
+        "y": 3.775
       },
       {
-        "room": "s08",
+        "room": "p2",
         "wall": "north",
-        "x": 11.0,
-        "y": 0.0
+        "x": 11.511,
+        "y": 1.52
+      },
+      {
+        "room": "p4",
+        "wall": "south",
+        "x": 10.61,
+        "y": 9.72
+      },
+      {
+        "room": "p6",
+        "wall": "north",
+        "x": 2.289,
+        "y": 1.55
+      },
+      {
+        "room": "p6",
+        "wall": "west",
+        "x": 0.15,
+        "y": 3.815
+      },
+      {
+        "room": "p7",
+        "wall": "south",
+        "x": 1.554,
+        "y": 9.85
       }
     ],
-    "north_known": true,
-    "svg": "<svg class=\"canvas\" viewBox=\"-0.6 -0.6 13.799999999999999 11.1\" height=\"460\" preserveAspectRatio=\"xMidYMid meet\" xmlns=\"http://www.w3.org/2000/svg\" data-envelope=\"0.000 0.000 12.600 9.900\"><g class=\"room\" data-room=\"s01\"><rect x=\"3.800\" y=\"0.000\" width=\"2.200\" height=\"3.800\"/><text x=\"4.900\" y=\"1.600\" font-size=\"0.484\" text-anchor=\"middle\" dominant-baseline=\"middle\">ورودی</text><text x=\"4.900\" y=\"2.248\" font-size=\"0.348\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۸.۴ م²</text></g><g class=\"room\" data-room=\"s02\"><rect x=\"0.000\" y=\"3.800\" width=\"8.200\" height=\"4.600\"/><text x=\"4.100\" y=\"5.716\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">پذیرایی</text><text x=\"4.100\" y=\"6.546\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳۷.۷ م²</text></g><g class=\"room\" data-room=\"s03\"><rect x=\"0.000\" y=\"0.000\" width=\"3.800\" height=\"3.800\"/><text x=\"1.900\" y=\"1.516\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">آشپزخانه</text><text x=\"1.900\" y=\"2.346\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۴.۴ م²</text></g><g class=\"room\" data-room=\"s04\"><rect x=\"6.000\" y=\"0.000\" width=\"1.600\" height=\"1.900\"/><text x=\"6.800\" y=\"0.789\" font-size=\"0.260\" text-anchor=\"middle\" dominant-baseline=\"middle\">سرویس بهداشتی</text><text x=\"6.800\" y=\"1.137\" font-size=\"0.187\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳ م²</text></g><g class=\"room\" data-room=\"s05\"><rect x=\"6.000\" y=\"1.900\" width=\"3.400\" height=\"1.900\"/><text x=\"7.700\" y=\"2.591\" font-size=\"0.418\" text-anchor=\"middle\" dominant-baseline=\"middle\">راهرو</text><text x=\"7.700\" y=\"3.151\" font-size=\"0.301\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۶.۵ م²</text></g><g class=\"room\" data-room=\"s06\"><rect x=\"7.600\" y=\"0.000\" width=\"1.800\" height=\"1.900\"/><text x=\"8.500\" y=\"0.704\" font-size=\"0.396\" text-anchor=\"middle\" dominant-baseline=\"middle\">حمام</text><text x=\"8.500\" y=\"1.235\" font-size=\"0.285\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳.۴ م²</text></g><g class=\"room\" data-room=\"s07\"><rect x=\"8.200\" y=\"3.800\" width=\"4.400\" height=\"4.600\"/><text x=\"10.400\" y=\"5.716\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">اتاق خواب</text><text x=\"10.400\" y=\"6.546\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۲۰.۲ م²</text></g><g class=\"room\" data-room=\"s08\"><rect x=\"9.400\" y=\"0.000\" width=\"3.200\" height=\"3.800\"/><text x=\"11.000\" y=\"1.516\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">اتاق کودک</text><text x=\"11.000\" y=\"2.346\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۲.۲ م²</text></g><g class=\"room\" data-room=\"s09\"><rect x=\"2.000\" y=\"8.400\" width=\"4.400\" height=\"1.500\"/><text x=\"4.200\" y=\"8.945\" font-size=\"0.330\" text-anchor=\"middle\" dominant-baseline=\"middle\">بالکن</text><text x=\"4.200\" y=\"9.388\" font-size=\"0.238\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۶.۶ م²</text></g><g class=\"structure\" pointer-events=\"none\"><line x1=\"3.800\" y1=\"0.000\" x2=\"4.495\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"5.305\" y1=\"0.000\" x2=\"6.000\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"3.800\" y1=\"3.800\" x2=\"4.450\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"5.350\" y1=\"3.800\" x2=\"6.000\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"0.000\" x2=\"6.000\" y2=\"0.500\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.400\" x2=\"6.000\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"3.300\" x2=\"6.000\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"3.800\" y1=\"0.000\" x2=\"3.800\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"3.800\" y1=\"3.800\" x2=\"4.450\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"5.350\" y1=\"3.800\" x2=\"8.200\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"0.000\" y1=\"8.400\" x2=\"0.400\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"1.600\" y1=\"8.400\" x2=\"2.000\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.400\" y1=\"8.400\" x2=\"8.200\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"2.000\" y1=\"8.400\" x2=\"3.750\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"4.650\" y1=\"8.400\" x2=\"6.400\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.200\" y1=\"3.800\" x2=\"8.200\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"0.000\" y1=\"3.800\" x2=\"0.000\" y2=\"5.500\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"0.000\" y1=\"6.700\" x2=\"0.000\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"0.000\" y1=\"0.000\" x2=\"1.300\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"2.500\" y1=\"0.000\" x2=\"3.800\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"3.800\" y1=\"0.000\" x2=\"3.800\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"0.000\" y1=\"0.000\" x2=\"0.000\" y2=\"3.800\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.000\" y1=\"0.000\" x2=\"7.600\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.000\" y1=\"1.900\" x2=\"7.600\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"7.600\" y1=\"0.000\" x2=\"7.600\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"0.000\" x2=\"6.000\" y2=\"0.500\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.400\" x2=\"6.000\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.900\" x2=\"8.050\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.950\" y1=\"1.900\" x2=\"9.400\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"3.800\" x2=\"8.350\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.250\" y1=\"3.800\" x2=\"9.400\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"1.900\" x2=\"9.400\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"3.300\" x2=\"9.400\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.900\" x2=\"6.000\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"3.300\" x2=\"6.000\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"7.600\" y1=\"0.000\" x2=\"9.400\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"7.600\" y1=\"1.900\" x2=\"8.050\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.950\" y1=\"1.900\" x2=\"9.400\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"0.000\" x2=\"9.400\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"7.600\" y1=\"0.000\" x2=\"7.600\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.200\" y1=\"3.800\" x2=\"8.350\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.250\" y1=\"3.800\" x2=\"12.600\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.200\" y1=\"8.400\" x2=\"9.800\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"11.000\" y1=\"8.400\" x2=\"12.600\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"12.600\" y1=\"3.800\" x2=\"12.600\" y2=\"5.500\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"12.600\" y1=\"6.700\" x2=\"12.600\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"8.200\" y1=\"3.800\" x2=\"8.200\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"0.000\" x2=\"10.400\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"11.600\" y1=\"0.000\" x2=\"12.600\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"9.400\" y1=\"3.800\" x2=\"12.600\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"12.600\" y1=\"0.000\" x2=\"12.600\" y2=\"3.800\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"9.400\" y1=\"0.000\" x2=\"9.400\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"3.300\" x2=\"9.400\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"2.000\" y1=\"8.400\" x2=\"3.750\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"4.650\" y1=\"8.400\" x2=\"6.400\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"2.000\" y1=\"9.900\" x2=\"6.400\" y2=\"9.900\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.400\" y1=\"8.400\" x2=\"6.400\" y2=\"9.900\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"2.000\" y1=\"8.400\" x2=\"2.000\" y2=\"9.900\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"4.450\" y1=\"3.680\" x2=\"4.450\" y2=\"3.920\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"5.350\" y1=\"3.680\" x2=\"5.350\" y2=\"3.920\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"0.500\" x2=\"6.900\" y2=\"0.500\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 6.900 0.500 A 0.900 0.900 0 0 1 6.000 1.400\" class=\"swing\"/><line x1=\"5.880\" y1=\"2.400\" x2=\"6.120\" y2=\"2.400\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"5.880\" y1=\"3.300\" x2=\"6.120\" y2=\"3.300\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"8.050\" y1=\"1.900\" x2=\"8.950\" y2=\"1.900\" class=\"pocket\" stroke-width=\"0.100\"/><line x1=\"8.350\" y1=\"3.800\" x2=\"8.350\" y2=\"4.700\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 8.350 4.700 A 0.900 0.900 0 0 0 9.250 3.800\" class=\"swing\"/><line x1=\"9.400\" y1=\"2.400\" x2=\"10.300\" y2=\"2.400\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 10.300 2.400 A 0.900 0.900 0 0 1 9.400 3.300\" class=\"swing\"/><line x1=\"3.750\" y1=\"8.540\" x2=\"4.650\" y2=\"8.540\" class=\"leaf\" stroke-width=\"0.100\"/><line x1=\"4.495\" y1=\"0.000\" x2=\"4.495\" y2=\"0.810\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 4.495 0.810 A 0.810 0.810 0 0 0 5.305 0.000\" class=\"swing\"/><rect x=\"-0.150\" y=\"5.500\" width=\"0.300\" height=\"1.200\" class=\"window\"/><line x1=\"0.000\" y1=\"5.500\" x2=\"0.000\" y2=\"6.700\" class=\"pane\"/><rect x=\"0.400\" y=\"8.250\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"0.400\" y1=\"8.400\" x2=\"1.600\" y2=\"8.400\" class=\"pane\"/><rect x=\"1.300\" y=\"-0.150\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"1.300\" y1=\"0.000\" x2=\"2.500\" y2=\"0.000\" class=\"pane\"/><rect x=\"9.800\" y=\"8.250\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"9.800\" y1=\"8.400\" x2=\"11.000\" y2=\"8.400\" class=\"pane\"/><rect x=\"12.450\" y=\"5.500\" width=\"0.300\" height=\"1.200\" class=\"window\"/><line x1=\"12.600\" y1=\"5.500\" x2=\"12.600\" y2=\"6.700\" class=\"pane\"/><rect x=\"10.400\" y=\"-0.150\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"10.400\" y1=\"0.000\" x2=\"11.600\" y2=\"0.000\" class=\"pane\"/></g><path d=\"M 12.840 -0.670 l 0.2 0.7 l -0.2 -0.18 l -0.2 0.18 z\" class=\"north\"/></svg>"
+    "north_known": false,
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"canvas\" viewBox=\"-0.450 -0.450 13.414 10.790\" role=\"img\" aria-label=\"نقشه‌ی خانه\"><g class=\"shell\"><polygon points=\"6.640,9.840 6.640,6.140 8.740,6.140 8.740,9.840\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"4.414,6.020 4.414,1.520 12.514,1.520 12.514,6.020\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"3.220,7.969 3.220,6.169 6.520,6.169 6.520,7.969\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"8.763,9.720 8.763,6.020 12.463,6.020 12.463,9.720\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"3.278,9.889 3.278,8.089 4.978,8.089 4.978,9.890\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"0.150,6.049 0.150,1.549 4.450,1.550 4.450,6.049\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"0.000,9.850 0.000,6.150 3.100,6.150 3.100,9.850\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/><polygon points=\"6.183,1.400 6.183,0.000 10.483,0.000 10.483,1.400\" stroke-width=\"0.240\" stroke-linejoin=\"miter\"/></g><g class=\"room\" data-room=\"p1\"><polygon points=\"6.640,9.840 6.640,6.140 8.740,6.140 8.740,9.840\"/><text x=\"7.690\" y=\"7.308\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">ورودی</text><text x=\"7.690\" y=\"7.990\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۲.۱ × ۳.۷</text><text x=\"7.690\" y=\"8.672\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۷.۸ م²</text></g><g class=\"room\" data-room=\"p2\"><polygon points=\"4.414,6.020 4.414,1.520 12.514,1.520 12.514,6.020\"/><text x=\"8.464\" y=\"3.088\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">پذیرایی</text><text x=\"8.464\" y=\"3.770\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۸.۱ × ۴.۵</text><text x=\"8.464\" y=\"4.452\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳۶.۵ م²</text></g><g class=\"room\" data-room=\"p5\"><polygon points=\"3.220,7.969 3.220,6.169 6.520,6.169 6.520,7.969\"/><text x=\"4.870\" y=\"7.069\" font-size=\"0.563\" text-anchor=\"middle\" dominant-baseline=\"middle\">راهرو</text></g><g class=\"room\" data-room=\"p4\"><polygon points=\"8.763,9.720 8.763,6.020 12.463,6.020 12.463,9.720\"/><text x=\"10.613\" y=\"7.188\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">آشپزخانه</text><text x=\"10.613\" y=\"7.870\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳.۷ × ۳.۷</text><text x=\"10.613\" y=\"8.552\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۳.۷ م²</text></g><g class=\"room\" data-room=\"p8\"><polygon points=\"3.278,9.889 3.278,8.089 4.978,8.089 4.978,9.890\"/><text x=\"4.128\" y=\"8.989\" font-size=\"0.563\" text-anchor=\"middle\" dominant-baseline=\"middle\">حمام</text></g><g class=\"room\" data-room=\"p6\"><polygon points=\"0.150,6.049 0.150,1.549 4.450,1.550 4.450,6.049\"/><text x=\"2.300\" y=\"3.117\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">اتاق خواب</text><text x=\"2.300\" y=\"3.799\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۴.۳ × ۴.۵</text><text x=\"2.300\" y=\"4.481\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۹.۳ م²</text></g><g class=\"room\" data-room=\"p7\"><polygon points=\"0.000,9.850 0.000,6.150 3.100,6.150 3.100,9.850\"/><text x=\"1.550\" y=\"7.356\" font-size=\"0.586\" text-anchor=\"middle\" dominant-baseline=\"middle\">اتاق کودک</text><text x=\"1.550\" y=\"8.000\" font-size=\"0.422\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳.۱ × ۳.۷</text><text x=\"1.550\" y=\"8.644\" font-size=\"0.422\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۱.۵ م²</text></g><g class=\"room\" data-room=\"p9\"><polygon points=\"6.183,1.400 6.183,0.000 10.483,0.000 10.483,1.400\"/><text x=\"8.333\" y=\"0.700\" font-size=\"0.437\" text-anchor=\"middle\" dominant-baseline=\"middle\">بالکن</text></g><g class=\"structure\" pointer-events=\"none\"><polygon class=\"wall\" points=\"6.640,9.840 6.640,6.140 8.740,6.140 8.740,9.840\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"4.414,6.020 4.414,1.520 12.514,1.520 12.514,6.020\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"3.220,7.969 3.220,6.169 6.520,6.169 6.520,7.969\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"8.763,9.720 8.763,6.020 12.463,6.020 12.463,9.720\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"3.278,9.889 3.278,8.089 4.978,8.089 4.978,9.890\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"0.150,6.049 0.150,1.549 4.450,1.550 4.450,6.049\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"0.000,9.850 0.000,6.150 3.100,6.150 3.100,9.850\" stroke-width=\"0.096\"/><polygon class=\"wall\" points=\"6.183,1.400 6.183,0.000 10.483,0.000 10.483,1.400\" stroke-width=\"0.096\"/><polygon class=\"hole\" points=\"7.140,6.170 8.240,6.170 8.240,5.990 7.140,5.990\"/><polygon class=\"hole\" points=\"6.670,7.619 6.670,6.519 6.490,6.519 6.490,7.619\"/><polygon class=\"hole\" points=\"12.463,5.864 8.763,5.864 8.763,6.176 12.463,6.176\"/><polygon class=\"hole\" points=\"7.505,1.550 9.105,1.550 9.105,1.370 7.505,1.370\"/><line class=\"leaf\" x1=\"7.505\" y1=\"1.460\" x2=\"9.105\" y2=\"1.460\"/><polygon class=\"hole\" points=\"4.548,7.939 3.698,7.939 3.698,8.119 4.548,8.119\"/><line class=\"leaf\" x1=\"4.548\" y1=\"8.029\" x2=\"4.548\" y2=\"8.879\"/><path class=\"swing\" d=\"M4.548 8.879A0.850 0.850 0 0 1 3.698 8.029\"/><polygon class=\"hole\" points=\"3.413,6.199 4.263,6.199 4.263,6.019 3.413,6.019\"/><line class=\"leaf\" x1=\"3.413\" y1=\"6.109\" x2=\"3.413\" y2=\"5.259\"/><path class=\"swing\" d=\"M3.413 5.259A0.850 0.850 0 0 1 4.263 6.109\"/><polygon class=\"hole\" points=\"3.250,7.494 3.250,6.644 3.070,6.644 3.070,7.494\"/><line class=\"leaf\" x1=\"3.160\" y1=\"7.494\" x2=\"2.310\" y2=\"7.494\"/><path class=\"swing\" d=\"M2.310 7.494A0.850 0.850 0 0 1 3.160 6.644\"/><polygon class=\"window\" points=\"12.478,3.075 12.478,4.475 12.670,4.475 12.670,3.075\"/><line class=\"pane\" x1=\"12.574\" y1=\"3.075\" x2=\"12.574\" y2=\"4.475\"/><polygon class=\"window\" points=\"10.811,1.556 12.211,1.556 12.211,1.364 10.811,1.364\"/><line class=\"pane\" x1=\"10.811\" y1=\"1.460\" x2=\"12.211\" y2=\"1.460\"/><polygon class=\"window\" points=\"11.310,9.684 9.910,9.684 9.910,9.876 11.310,9.876\"/><line class=\"pane\" x1=\"11.310\" y1=\"9.780\" x2=\"9.910\" y2=\"9.780\"/><polygon class=\"window\" points=\"1.589,1.585 2.989,1.586 2.989,1.394 1.589,1.393\"/><line class=\"pane\" x1=\"1.589\" y1=\"1.489\" x2=\"2.989\" y2=\"1.490\"/><polygon class=\"window\" points=\"0.186,4.515 0.186,3.115 -0.006,3.115 -0.006,4.515\"/><line class=\"pane\" x1=\"0.090\" y1=\"4.515\" x2=\"0.090\" y2=\"3.115\"/><polygon class=\"window\" points=\"2.254,9.814 0.854,9.814 0.854,10.006 2.254,10.006\"/><line class=\"pane\" x1=\"2.254\" y1=\"9.910\" x2=\"0.854\" y2=\"9.910\"/></g></svg>",
+    "source": "photos"
   },
+  "camera_height_m": 1.5,
+  "pictures": [
+    {
+      "id": "dbc3f6c0",
+      "scene": "p2",
+      "image": "dcfe58a30531cfddf693",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "fe4ef44f",
+      "scene": "p2",
+      "image": "0e5d8fbd1602b80e6118",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "c95bf3f8",
+      "scene": "p3",
+      "image": "041a26e1ab46bc029be2",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "0411f9b2",
+      "scene": "p4",
+      "image": "c2c895238795dde2b507",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "18835c0c",
+      "scene": "p4",
+      "image": "2cd6aadaba147bbcac44",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "bfa4a5df",
+      "scene": "p6",
+      "image": "c224692a03450ff254ba",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "a0eab3c2",
+      "scene": "p7",
+      "image": "28e0e0e79262fece7809",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "ab948b2e",
+      "scene": "p8",
+      "image": "35afe2958ff2013ec872",
+      "width": 1500,
+      "height": 1000
+    },
+    {
+      "id": "dc064c77",
+      "scene": "p9",
+      "image": "55b6457ffaff0207ef0f",
+      "width": 1500,
+      "height": 1000
+    }
+  ],
   "scenes": [
     {
       "id": "p1",
-      "room_id": "s01",
-      "label": null,
+      "room_id": "p1",
+      "label": "ورودی",
       "image": "a11b307c6da2009c2372",
       "sizes": [
         1024,
@@ -209,9 +403,44 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 180.0,
-      "x": 4.9,
-      "y": 2.2,
+      "outline": [
+        [
+          -0.7,
+          1.4333
+        ],
+        [
+          -0.7,
+          -1.0333
+        ],
+        [
+          0.7,
+          -1.0333
+        ],
+        [
+          0.7,
+          1.4333
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "1e636a9d",
+          "to": "p2",
+          "yaw": 0.0,
+          "kind": "cased_opening"
+        },
+        {
+          "id": "18358064",
+          "to": "p5",
+          "yaw": -59.420773127511,
+          "kind": "cased_opening"
+        }
+      ],
+      "windows": [],
+      "same_room": null,
+      "heading": 0.0,
+      "x": 7.69,
+      "y": 7.69,
       "start_yaw": -30.0,
       "start_pitch": -6.0,
       "links": [],
@@ -220,8 +449,8 @@
     },
     {
       "id": "p2",
-      "room_id": "s02",
-      "label": null,
+      "room_id": "p2",
+      "label": "پذیرایی",
       "image": "d98cd2585d9635c2f181",
       "sizes": [
         1024,
@@ -231,9 +460,47 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 250.0,
-      "x": 3.9,
-      "y": 5.7,
+      "outline": [
+        [
+          0.1899,
+          3.0843
+        ],
+        [
+          -2.6292,
+          2.0582
+        ],
+        [
+          -0.7823,
+          -3.0161
+        ],
+        [
+          2.0368,
+          -1.9901
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "38c28f98",
+          "to": "p1",
+          "yaw": 137.75854060106002,
+          "kind": "cased_opening"
+        },
+        {
+          "id": "41f5d046",
+          "to": "p4",
+          "yaw": 63.53119928561421,
+          "kind": "open_boundary"
+        }
+      ],
+      "windows": [
+        14.14,
+        -22.95
+      ],
+      "same_room": null,
+      "heading": 70.0,
+      "x": 8.664,
+      "y": 4.17,
       "start_yaw": 40.0,
       "start_pitch": -6.0,
       "links": [],
@@ -242,8 +509,8 @@
     },
     {
       "id": "p3",
-      "room_id": "s02",
-      "label": null,
+      "room_id": "p2",
+      "label": "پذیرایی",
       "image": "fbea7087f235b29a7581",
       "sizes": [
         1024,
@@ -253,9 +520,44 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 55.0,
-      "x": 5.5,
-      "y": 7.3,
+      "outline": [
+        [
+          -0.8707,
+          -2.7664
+        ],
+        [
+          1.5867,
+          -1.0457
+        ],
+        [
+          -1.5106,
+          3.3778
+        ],
+        [
+          -3.968,
+          1.657
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "754e7126",
+          "to": "p9",
+          "yaw": 174.76364169072616,
+          "kind": "sliding_door"
+        },
+        {
+          "id": "e14216b4",
+          "to": "p4",
+          "yaw": -100.80692945510238,
+          "kind": "open_boundary"
+        }
+      ],
+      "windows": [],
+      "same_room": "p2",
+      "heading": -125.0,
+      "x": 7.064,
+      "y": 2.57,
       "start_yaw": -55.0,
       "start_pitch": -6.0,
       "links": [],
@@ -264,8 +566,8 @@
     },
     {
       "id": "p4",
-      "room_id": "s03",
-      "label": null,
+      "room_id": "p4",
+      "label": "آشپزخانه",
       "image": "0c1258885b0f877aacaa",
       "sizes": [
         1024,
@@ -275,16 +577,47 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 200.0,
-      "x": 2.0,
-      "y": 1.6,
+      "outline": [
+        [
+          -0.7429,
+          1.37
+        ],
+        [
+          -1.5865,
+          -0.9479
+        ],
+        [
+          0.7314,
+          -1.7915
+        ],
+        [
+          1.575,
+          0.5264
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "d7d7e9ee",
+          "to": "p2",
+          "yaw": -17.397437797500174,
+          "kind": "open_boundary"
+        }
+      ],
+      "windows": [
+        156.42
+      ],
+      "same_room": null,
+      "heading": 20.0,
+      "x": 10.513,
+      "y": 8.17,
       "start_yaw": -2.0,
       "start_pitch": -6.0,
       "links": [],
       "hidden_links": [],
       "info": [
         {
-          "id": "i1",
+          "id": "9003d233",
           "yaw": 67.0,
           "pitch": 6.0,
           "title": "اجاق و هود توکار",
@@ -294,8 +627,8 @@
     },
     {
       "id": "p5",
-      "room_id": "s05",
-      "label": null,
+      "room_id": "p5",
+      "label": "راهرو",
       "image": "5f0bcdae703898a3c6ad",
       "sizes": [
         1024,
@@ -305,9 +638,56 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 90.0,
-      "x": 7.5,
-      "y": 2.85,
+      "outline": [
+        [
+          -0.6,
+          -1.2333
+        ],
+        [
+          0.6,
+          -1.2333
+        ],
+        [
+          0.6,
+          0.9667
+        ],
+        [
+          -0.6,
+          0.9667
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "4dba2079",
+          "to": "p1",
+          "yaw": 180.0,
+          "kind": "cased_opening"
+        },
+        {
+          "id": "78dbfd73",
+          "to": "p8",
+          "yaw": -43.53119928561418,
+          "kind": "pocket_door"
+        },
+        {
+          "id": "74ae276d",
+          "to": "p6",
+          "yaw": 36.15818543980831,
+          "kind": "swing_door"
+        },
+        {
+          "id": "5a6d19bb",
+          "to": "p7",
+          "yaw": -1.4210854715202004e-14,
+          "kind": "swing_door"
+        }
+      ],
+      "windows": [],
+      "same_room": null,
+      "heading": -90.0,
+      "x": 5.07,
+      "y": 7.069,
       "start_yaw": 0.0,
       "start_pitch": -6.0,
       "links": [],
@@ -316,8 +696,8 @@
     },
     {
       "id": "p6",
-      "room_id": "s07",
-      "label": null,
+      "room_id": "p6",
+      "label": "اتاق خواب",
       "image": "37a113ac08e503cbd487",
       "sizes": [
         1024,
@@ -327,9 +707,41 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 235.0,
-      "x": 11.0,
-      "y": 5.6,
+      "outline": [
+        [
+          0.363,
+          1.5156
+        ],
+        [
+          -2.0945,
+          -0.2051
+        ],
+        [
+          -0.4502,
+          -2.5533
+        ],
+        [
+          2.0072,
+          -0.8326
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "90ccaefa",
+          "to": "p5",
+          "yaw": 74.28940686250036,
+          "kind": "swing_door"
+        }
+      ],
+      "windows": [
+        -42.91,
+        -127.65
+      ],
+      "same_room": null,
+      "heading": 55.0,
+      "x": 1.7,
+      "y": 4.3,
       "start_yaw": 25.0,
       "start_pitch": -6.0,
       "links": [],
@@ -338,8 +750,8 @@
     },
     {
       "id": "p7",
-      "room_id": "s08",
-      "label": null,
+      "room_id": "p7",
+      "label": "اتاق کودک",
       "image": "ec9d754ff796f7c796bc",
       "sizes": [
         1024,
@@ -349,9 +761,40 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 30.0,
-      "x": 10.8,
-      "y": 2.3,
+      "outline": [
+        [
+          0.2604,
+          -1.8824
+        ],
+        [
+          1.4937,
+          0.2538
+        ],
+        [
+          -0.2961,
+          1.2872
+        ],
+        [
+          -1.5294,
+          -0.849
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "01b940fd",
+          "to": "p5",
+          "yaw": -141.44773632710536,
+          "kind": "swing_door"
+        }
+      ],
+      "windows": [
+        -25.03
+      ],
+      "same_room": null,
+      "heading": -150.0,
+      "x": 1.75,
+      "y": 7.6,
       "start_yaw": 38.0,
       "start_pitch": -6.0,
       "links": [],
@@ -360,8 +803,8 @@
     },
     {
       "id": "p8",
-      "room_id": "s06",
-      "label": null,
+      "room_id": "p8",
+      "label": "حمام",
       "image": "8e45e70767498deeb7f6",
       "sizes": [
         1024,
@@ -371,9 +814,38 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 75.0,
-      "x": 8.6,
-      "y": 1.02,
+      "outline": [
+        [
+          -0.4952,
+          -0.6503
+        ],
+        [
+          0.6639,
+          -0.3397
+        ],
+        [
+          0.3706,
+          0.755
+        ],
+        [
+          -0.7886,
+          0.4444
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "54140716",
+          "to": "p5",
+          "yaw": 111.48307369289722,
+          "kind": "pocket_door"
+        }
+      ],
+      "windows": [],
+      "same_room": null,
+      "heading": -105.0,
+      "x": 4.028,
+      "y": 8.92,
       "start_yaw": 72.0,
       "start_pitch": -6.0,
       "links": [],
@@ -382,8 +854,8 @@
     },
     {
       "id": "p9",
-      "room_id": "s09",
-      "label": null,
+      "room_id": "p9",
+      "label": "بالکن",
       "image": "0baf5c32bda836d2e05f",
       "sizes": [
         1024,
@@ -393,9 +865,38 @@
       "pitch_min": -90.0,
       "pitch_max": 90.0,
       "sweep": false,
-      "heading": 180.0,
-      "x": 4.6,
-      "y": 9.1,
+      "outline": [
+        [
+          -1.1667,
+          0.4333
+        ],
+        [
+          -1.1667,
+          -0.5
+        ],
+        [
+          1.7,
+          -0.5
+        ],
+        [
+          1.7,
+          0.4333
+        ]
+      ],
+      "ceiling": 0.8666666666666666,
+      "passages": [
+        {
+          "id": "10b7dd84",
+          "to": "p3",
+          "yaw": 150.25511870305778,
+          "kind": "sliding_door"
+        }
+      ],
+      "windows": [],
+      "same_room": null,
+      "heading": 0.0,
+      "x": 7.933,
+      "y": 0.75,
       "start_yaw": 62.0,
       "start_pitch": -6.0,
       "links": [],

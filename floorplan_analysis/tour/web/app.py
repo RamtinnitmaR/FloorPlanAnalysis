@@ -28,7 +28,8 @@ from pydantic import BaseModel
 from ... import fa
 from ...survey.model import SurveyDraft
 from ...survey.web.store import DraftStore
-from .. import checklist, edit, images, view
+from ...schemas import OpeningKind
+from .. import checklist, edit, images, photoplan, shape, view
 from ..geometry import arrows, landmarks
 from ..model import Scene, Tour
 from ..plan import snapshot
@@ -38,7 +39,7 @@ HERE = Path(__file__).parent
 TEMPLATES = [HERE / "templates", HERE.parents[1] / "survey" / "web" / "templates"]
 STATIC = {
     "viewer.js": "text/javascript", "viewer.css": "text/css",
-    "editor.js": "text/javascript", "editor.css": "text/css",
+    "editor.js": "text/javascript", "editor.css": "text/css", "shape.js": "text/javascript",
 }
 ANYWHERE = {"Access-Control-Allow-Origin": "*"}
 FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}
@@ -47,12 +48,38 @@ SECRET = {
     "Cache-Control": "no-store",
 }
 
+# What a door is, in the words an agent uses, most usual first.
+KINDS = [
+    ("swing_door", "در"), ("cased_opening", "درگاه بی‌در"), ("open_boundary", "باز، بدون دیوار"),
+    ("sliding_door", "در کشویی"), ("pocket_door", "در کشویی توی دیوار"),
+]
+USUAL_ROOMS = [
+    "ورودی", "پذیرایی", "نشیمن", "ناهارخوری", "آشپزخانه", "راهرو", "اتاق خواب",
+    "اتاق خواب مستر", "اتاق کودک", "حمام", "سرویس بهداشتی", "بالکن", "تراس", "انباری",
+]
+
 _GONE = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>تور پیدا نشد</title>
 <body style="font:18px/1.8 system-ui,Tahoma,sans-serif;margin:0;min-height:100vh;display:grid;
 place-content:center;text-align:center;padding:24px;background:#17191e;color:#fff">
 <h1 style="font-size:24px;margin:0">این تور در دسترس نیست</h1>
 <p style="margin:8px 0 0">یا هنوز منتشر نشده یا مشاور آن را برداشته است.</p>"""
+
+
+def _size(tour: Tour, scene: Scene | None) -> str | None:
+    """«۴٫۲ × ۳٫۱ متر، ۱۳ متر مربع», for the room in the photograph."""
+    if scene is None or not scene.outline:
+        return None
+    k = tour.camera_height_m
+    lean = shape.axis(scene.outline)
+    points = [shape.turn(p, -lean) for p in scene.outline]
+    sides = [
+        (max(p[i] for p in points) - min(p[i] for p in points)) * k for i in (0, 1)
+    ]
+    return (
+        f"{fa.num(round(max(sides), 1))} × {fa.num(round(min(sides), 1))} متر، "
+        f"{fa.num(round(shape.area(points) * k * k, 1))} متر مربع"
+    )
 
 
 class NewTour(BaseModel):
@@ -247,10 +274,26 @@ def create_router(
                 "gaps": checklist.check(tour),
                 "view_url": here,
                 "can_refresh": bool(drafts and tour.draft_id),
+                "measured": tour.measured,
+                "can_shape": bool(scene) and scene.measurable,
+                "kinds": KINDS, "usual": USUAL_ROOMS,
+                "size": _size(tour, scene),
+                "area": photoplan.floor_area(tour.plan) if tour.plan else None,
+                # Doors marked from the other side only: one tap finishes each.
+                "awaited": [
+                    s for s in tour.scenes
+                    if scene and any(p.to == scene.id for p in s.passages)
+                    and not any(p.to == s.id for p in scene.passages)
+                ],
+                "pictures": [p for p in tour.pictures if scene and p.scene == scene.id],
                 "data": view.script_json({
                     "tour": view.payload(tour, lambda name: f"{base}/img/{name}"),
                     "scene": scene.id if scene else None,
                     "yaw": yaw, "pitch": pitch, "base": base,
+                    "shape": {
+                        "outline": scene.outline, "ceiling": scene.ceiling,
+                        "height": tour.camera_height_m,
+                    } if scene and tour.measured and scene.measurable else None,
                 }),
             },
         )
@@ -341,12 +384,141 @@ def create_router(
     def set_room(
         request: Request, edit_id: str, scene: str = Form(...),
         room_id: str = Form(default=""), label: str = Form(default=""),
+        same: str | None = Form(default=None),
     ):
         with lock:
             tour = find(edit_id)
-            edit.set_room(tour, scene_of(tour, scene), room_id, label.strip())
+            target = scene_of(tour, scene)
+            edit.set_room(tour, target, room_id, label.strip()[:60])
+            if same is not None:
+                edit.set_same_room(tour, target, same or None)
             tours.save(tour)
         return back(request, tour, scene)
+
+    @router.post("/e/{edit_id}/names")
+    def set_names(
+        request: Request, edit_id: str, scene: str = Form(default=""),
+        ids: list[str] = Form(...), labels: list[str] = Form(...),
+    ):
+        """All of them at once: it is the first thing anybody wants to do, and
+        every door afterwards is marked by one of these names."""
+        with lock:
+            tour = find(edit_id)
+            for scene_id, label in zip(ids, labels):
+                if target := tour.scene(scene_id):
+                    target.label = label.strip()[:60] or None
+            photoplan.rebuild(tour)
+            tours.save(tour)
+        return back(request, tour, scene or None)
+
+    # --- a plan from the photographs -----------------------------------------
+
+    @router.get("/e/{edit_id}/guess")
+    def guess(edit_id: str, scene: str):
+        """A first drawing of the room's outline, for the agent to correct."""
+        tour = find(edit_id)
+        target = scene_of(tour, scene)
+        if not target.measurable:
+            raise HTTPException(409, "not a full sphere")
+        path = tours.images(tour) / f"{target.image}-{target.sizes[0]}.jpg"
+        found = shape.guess_file(path, ceiling=edit.known_ceiling(tour))
+        return JSONResponse(
+            {"outline": [[round(v, 4) for v in p] for p in found.outline],
+             "ceiling": round(found.ceiling, 4)},
+            headers=SECRET,
+        )
+
+    @router.post("/e/{edit_id}/shape")
+    def set_shape(
+        request: Request, edit_id: str, scene: str = Form(...),
+        outline: str = Form(default=""), ceiling: float = Form(default=0.8),
+        yaw: float = Form(default=0), pitch: float = Form(default=0),
+    ):
+        try:
+            points = [(float(x), float(y)) for x, y in json.loads(outline)] if outline else None
+        except (ValueError, TypeError):
+            raise HTTPException(400, "bad outline") from None
+        with lock:
+            tour = find(edit_id)
+            if not edit.set_shape(tour, scene_of(tour, scene), points, ceiling):
+                return editor(
+                    request, tour, scene, yaw=yaw, pitch=pitch, status=400,
+                    problem="این شکل اتاق نمی‌شود: باید دور تا دورِ دوربین بسته باشد.",
+                )
+            tours.save(tour)
+        return back(request, tour, scene, yaw, pitch)
+
+    @router.post("/e/{edit_id}/passage")
+    def passage(
+        request: Request, edit_id: str, scene: str = Form(...),
+        to: str = Form(default=""), kind: OpeningKind = Form(default="swing_door"),
+        remove: str = Form(default=""),
+        yaw: float = Form(default=0), pitch: float = Form(default=0),
+    ):
+        with lock:
+            tour = find(edit_id)
+            target = scene_of(tour, scene)
+            if remove:
+                edit.remove_passage(tour, target, remove)
+            else:
+                # Finishing the other side's door keeps the kind given to it there.
+                there = tour.scene(to)
+                kind = next(
+                    (p.kind for p in there.passages if p.to == scene), kind
+                ) if there and not any(p.to == to for p in target.passages) else kind
+                edit.mark_passage(tour, target, to, yaw, kind)
+            tours.save(tour)
+        return back(request, tour, scene, yaw, pitch)
+
+    @router.post("/e/{edit_id}/window")
+    def window(
+        request: Request, edit_id: str, scene: str = Form(...), clear: str = Form(default=""),
+        yaw: float = Form(default=0), pitch: float = Form(default=0),
+    ):
+        with lock:
+            tour = find(edit_id)
+            if clear:
+                edit.clear_windows(tour, scene_of(tour, scene))
+            else:
+                edit.mark_window(tour, scene_of(tour, scene), yaw)
+            tours.save(tour)
+        return back(request, tour, scene, yaw, pitch)
+
+    # --- ordinary photographs ------------------------------------------------
+
+    @router.post("/e/{edit_id}/pictures")
+    def pictures(
+        request: Request, edit_id: str, scene: str = Form(...),
+        files: list[UploadFile] = File(default=[]), remove: str = Form(default=""),
+    ):
+        problems, added = [], False
+        if remove:
+            with lock:
+                tour = find(edit_id)
+                gone = edit.remove_picture(tour, remove)
+                tours.save(tour)
+                if gone:
+                    tours.forget_image(tour, gone)
+        for file in files:
+            tour = find(edit_id)
+            scene_of(tour, scene)
+            try:
+                shot = images.ingest_picture(
+                    file.file.read(images.MAX_BYTES + 1), tours.images(tour))
+            except images.BadPanorama as error:
+                problems.append(f"{file.filename}: {error}" if len(files) > 1 else str(error))
+                continue
+            with lock:
+                tour = find(edit_id)
+                edit.add_picture(tour, scene_of(tour, scene), shot)
+                tours.save(tour)
+                added = True
+        if request.headers.get("x-requested-with") == "fpa":
+            return JSONResponse(
+                {"scene": scene if added else None, "problems": problems}, 200 if added else 400)
+        if problems:
+            return editor(request, find(edit_id), scene, problem=" ".join(problems), status=400)
+        return back(request, find(edit_id), scene)
 
     @router.post("/e/{edit_id}/align")
     def align(
@@ -447,19 +619,24 @@ def create_router(
         with lock:
             tour = find(edit_id)
             target = scene_of(tour, scene)
+            own = {p.image for p in tour.pictures if p.scene == target.id}
             edit.remove_scene(tour, target)
             tours.save(tour)
-            tours.forget_image(tour, target.image)
+            for key in {target.image, *own}:
+                tours.forget_image(tour, key)
         return back(request, tour)
 
     @router.post("/e/{edit_id}/settings")
     def settings(
         request: Request, edit_id: str,
         title: str = Form(default=""), scene: str = Form(default=""),
+        height_cm: float | None = Form(default=None),
     ):
         with lock:
             tour = find(edit_id)
             tour.title = title.strip()[:120] or tour.title
+            if height_cm is not None:
+                edit.set_camera_height(tour, height_cm / 100)
             tours.save(tour)
         return back(request, tour, scene or None)
 
