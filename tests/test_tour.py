@@ -16,7 +16,7 @@ import json
 import math
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from floorplan_analysis.survey.layout import Layout, Rect, _resolve
 from floorplan_analysis.survey.model import (
@@ -227,6 +227,31 @@ def test_a_photo_sphere_says_which_piece_it_is(tmp_path):
     assert result.hfov == 180
     assert (result.pitch_min, result.pitch_max) == (-45, 45)
     assert result.compass == 120
+
+
+def _two_circles(background: int = 0) -> Image.Image:
+    image = Image.new("RGB", (4096, 2048), (background,) * 3)
+    draw = ImageDraw.Draw(image)
+    for left in (0, 2048):
+        draw.ellipse([left + 20, 20, left + 2028, 2028], fill=(150, 140, 120))
+    return image
+
+
+def test_a_cameras_raw_file_is_not_mistaken_for_a_sphere(tmp_path):
+    """It has the right proportions, and every wall in it would be nonsense."""
+    out = io.BytesIO()
+    _two_circles().save(out, "JPEG")
+    with pytest.raises(images.BadPanorama, match="فایل خام"):
+        images.ingest(out.getvalue(), tmp_path)
+
+
+@pytest.mark.parametrize("shade", [2, 30, 240])
+def test_a_dark_room_is_not_mistaken_for_a_raw_file(tmp_path, shade):
+    out = io.BytesIO()
+    room = Image.new("RGB", (4096, 2048), (shade,) * 3)
+    ImageDraw.Draw(room).rectangle([1500, 700, 2600, 1300], fill=(230, 220, 200))  # a lit window
+    room.save(out, "JPEG")
+    assert images.ingest(out.getvalue(), tmp_path).hfov == 360
 
 
 def test_photo_sphere_metadata_that_cannot_be_true_is_refused(tmp_path):

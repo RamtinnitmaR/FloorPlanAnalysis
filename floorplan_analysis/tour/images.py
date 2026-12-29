@@ -126,6 +126,25 @@ def _from_sphere_piece(image: Image.Image, meta: dict[str, float]):
     )
 
 
+def _unstitched(image: Image.Image) -> bool:
+    """Is this the camera's own file, two round pictures side by side?
+
+    It is also twice as wide as it is tall, so its shape does not give it away.
+    What does is black outside the circles, in the places where a real sphere has
+    ceiling and floor, right beside picture inside them.
+    """
+    small = image.convert("L").resize((200, 100), Image.BOX)
+
+    def light(x: int, y: int) -> float:
+        box = (max(0, x - 3), max(0, y - 2), min(200, x + 3), min(100, y + 2))
+        values = small.crop(box).tobytes()
+        return sum(values) / len(values)
+
+    outside = [light(x, y) for x in (3, 100, 197) for y in (3, 97)]
+    inside = [light(x, y) for x in (50, 150) for y in (10, 50, 90)]
+    return max(outside) < 14 and sum(v > 22 for v in inside) >= 4
+
+
 def estimate_sweep(width: int, height: int) -> float:
     """How many degrees a phone sweep of these proportions turned through."""
     radians = 2 * math.tan(math.radians(SWEEP_VFOV_DEG / 2)) * width / height
@@ -207,6 +226,11 @@ def ingest(data: bytes, folder: Path, *, sweep_hfov: float | None = None) -> Pan
         sphere, hfov, low, high, shift = _from_sphere_piece(image, meta)
         if compass is not None:
             compass += shift
+    elif 1.95 <= ratio <= 2.05 and _unstitched(image):
+        raise BadPanorama(
+            "این فایل خام دوربین است (دو دایره کنار هم). در اپ خود دوربین از آن خروجی "
+            "عکس ۳۶۰ بگیرید و همان را بفرستید."
+        )
     elif 1.95 <= ratio <= 2.05:
         sphere, hfov, low, high = image.convert("RGB"), 360.0, -90.0, 90.0
     elif ratio > 2.05:

@@ -1546,7 +1546,7 @@ corpus.
 .venv/bin/pytest
 ```
 
-480 tests, all offline — no API key needed. Model calls go through a fake client
+484 tests, all offline — no API key needed. Model calls go through a fake client
 returning fixture JSON, and the OpenAI-compatible backend through an httpx mock
 transport, so the request bodies under test are the ones that would go out. The
 suite covers the normalizer format table, graph queries, derived fields, all
