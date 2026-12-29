@@ -1,0 +1,408 @@
+{
+  "edit_id": "nemoone-tour-edit",
+  "title": "آپارتمان نمونه، ۱۱۳ متر، دو خوابه",
+  "property_id": null,
+  "draft_id": null,
+  "plan": {
+    "rooms": [
+      {
+        "id": "s01",
+        "name": "ورودی",
+        "type": "foyer",
+        "area_sqm": 8.4,
+        "x0": 3.8,
+        "y0": 0.0,
+        "x1": 6.0,
+        "y1": 3.8
+      },
+      {
+        "id": "s02",
+        "name": "پذیرایی",
+        "type": "reception",
+        "area_sqm": 37.7,
+        "x0": 0.0,
+        "y0": 3.8,
+        "x1": 8.2,
+        "y1": 8.4
+      },
+      {
+        "id": "s03",
+        "name": "آشپزخانه",
+        "type": "kitchen",
+        "area_sqm": 14.4,
+        "x0": 0.0,
+        "y0": 0.0,
+        "x1": 3.8,
+        "y1": 3.8
+      },
+      {
+        "id": "s04",
+        "name": "سرویس بهداشتی",
+        "type": "toilet",
+        "area_sqm": 3.0,
+        "x0": 6.0,
+        "y0": 0.0,
+        "x1": 7.6,
+        "y1": 1.9
+      },
+      {
+        "id": "s05",
+        "name": "راهرو",
+        "type": "hall",
+        "area_sqm": 6.5,
+        "x0": 6.0,
+        "y0": 1.9,
+        "x1": 9.4,
+        "y1": 3.8
+      },
+      {
+        "id": "s06",
+        "name": "حمام",
+        "type": "bathroom",
+        "area_sqm": 3.4,
+        "x0": 7.6,
+        "y0": 0.0,
+        "x1": 9.4,
+        "y1": 1.9
+      },
+      {
+        "id": "s07",
+        "name": "اتاق خواب",
+        "type": "bedroom",
+        "area_sqm": 20.2,
+        "x0": 8.2,
+        "y0": 3.8,
+        "x1": 12.6,
+        "y1": 8.4
+      },
+      {
+        "id": "s08",
+        "name": "اتاق کودک",
+        "type": "bedroom",
+        "area_sqm": 12.2,
+        "x0": 9.4,
+        "y0": 0.0,
+        "x1": 12.6,
+        "y1": 3.8
+      },
+      {
+        "id": "s09",
+        "name": "بالکن",
+        "type": "balcony",
+        "area_sqm": 6.6,
+        "x0": 2.0,
+        "y0": 8.4,
+        "x1": 6.4,
+        "y1": 9.9
+      }
+    ],
+    "doors": [
+      {
+        "a": "s01",
+        "b": "s02",
+        "kind": "cased_opening",
+        "x": 4.9,
+        "y": 3.8
+      },
+      {
+        "a": "s02",
+        "b": "s03",
+        "kind": "open_boundary",
+        "x": 1.9,
+        "y": 3.8
+      },
+      {
+        "a": "s01",
+        "b": "s04",
+        "kind": "swing_door",
+        "x": 6.0,
+        "y": 0.95
+      },
+      {
+        "a": "s01",
+        "b": "s05",
+        "kind": "cased_opening",
+        "x": 6.0,
+        "y": 2.8499999999999996
+      },
+      {
+        "a": "s05",
+        "b": "s06",
+        "kind": "pocket_door",
+        "x": 8.5,
+        "y": 1.9
+      },
+      {
+        "a": "s05",
+        "b": "s07",
+        "kind": "swing_door",
+        "x": 8.8,
+        "y": 3.8
+      },
+      {
+        "a": "s05",
+        "b": "s08",
+        "kind": "swing_door",
+        "x": 9.4,
+        "y": 2.8499999999999996
+      },
+      {
+        "a": "s02",
+        "b": "s09",
+        "kind": "sliding_door",
+        "x": 4.2,
+        "y": 8.4
+      }
+    ],
+    "windows": [
+      {
+        "room": "s02",
+        "wall": "west",
+        "x": 0.0,
+        "y": 6.1
+      },
+      {
+        "room": "s02",
+        "wall": "south",
+        "x": 1.0,
+        "y": 8.4
+      },
+      {
+        "room": "s03",
+        "wall": "north",
+        "x": 1.9,
+        "y": 0.0
+      },
+      {
+        "room": "s07",
+        "wall": "south",
+        "x": 10.399999999999999,
+        "y": 8.4
+      },
+      {
+        "room": "s07",
+        "wall": "east",
+        "x": 12.6,
+        "y": 6.1
+      },
+      {
+        "room": "s08",
+        "wall": "north",
+        "x": 11.0,
+        "y": 0.0
+      }
+    ],
+    "north_known": true,
+    "svg": "<svg class=\"canvas\" viewBox=\"-0.6 -0.6 13.799999999999999 11.1\" height=\"460\" preserveAspectRatio=\"xMidYMid meet\" xmlns=\"http://www.w3.org/2000/svg\" data-envelope=\"0.000 0.000 12.600 9.900\"><g class=\"room\" data-room=\"s01\"><rect x=\"3.800\" y=\"0.000\" width=\"2.200\" height=\"3.800\"/><text x=\"4.900\" y=\"1.600\" font-size=\"0.484\" text-anchor=\"middle\" dominant-baseline=\"middle\">ورودی</text><text x=\"4.900\" y=\"2.248\" font-size=\"0.348\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۸.۴ م²</text></g><g class=\"room\" data-room=\"s02\"><rect x=\"0.000\" y=\"3.800\" width=\"8.200\" height=\"4.600\"/><text x=\"4.100\" y=\"5.716\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">پذیرایی</text><text x=\"4.100\" y=\"6.546\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳۷.۷ م²</text></g><g class=\"room\" data-room=\"s03\"><rect x=\"0.000\" y=\"0.000\" width=\"3.800\" height=\"3.800\"/><text x=\"1.900\" y=\"1.516\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">آشپزخانه</text><text x=\"1.900\" y=\"2.346\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۴.۴ م²</text></g><g class=\"room\" data-room=\"s04\"><rect x=\"6.000\" y=\"0.000\" width=\"1.600\" height=\"1.900\"/><text x=\"6.800\" y=\"0.789\" font-size=\"0.260\" text-anchor=\"middle\" dominant-baseline=\"middle\">سرویس بهداشتی</text><text x=\"6.800\" y=\"1.137\" font-size=\"0.187\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳ م²</text></g><g class=\"room\" data-room=\"s05\"><rect x=\"6.000\" y=\"1.900\" width=\"3.400\" height=\"1.900\"/><text x=\"7.700\" y=\"2.591\" font-size=\"0.418\" text-anchor=\"middle\" dominant-baseline=\"middle\">راهرو</text><text x=\"7.700\" y=\"3.151\" font-size=\"0.301\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۶.۵ م²</text></g><g class=\"room\" data-room=\"s06\"><rect x=\"7.600\" y=\"0.000\" width=\"1.800\" height=\"1.900\"/><text x=\"8.500\" y=\"0.704\" font-size=\"0.396\" text-anchor=\"middle\" dominant-baseline=\"middle\">حمام</text><text x=\"8.500\" y=\"1.235\" font-size=\"0.285\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۳.۴ م²</text></g><g class=\"room\" data-room=\"s07\"><rect x=\"8.200\" y=\"3.800\" width=\"4.400\" height=\"4.600\"/><text x=\"10.400\" y=\"5.716\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">اتاق خواب</text><text x=\"10.400\" y=\"6.546\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۲۰.۲ م²</text></g><g class=\"room\" data-room=\"s08\"><rect x=\"9.400\" y=\"0.000\" width=\"3.200\" height=\"3.800\"/><text x=\"11.000\" y=\"1.516\" font-size=\"0.620\" text-anchor=\"middle\" dominant-baseline=\"middle\">اتاق کودک</text><text x=\"11.000\" y=\"2.346\" font-size=\"0.446\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۱۲.۲ م²</text></g><g class=\"room\" data-room=\"s09\"><rect x=\"2.000\" y=\"8.400\" width=\"4.400\" height=\"1.500\"/><text x=\"4.200\" y=\"8.945\" font-size=\"0.330\" text-anchor=\"middle\" dominant-baseline=\"middle\">بالکن</text><text x=\"4.200\" y=\"9.388\" font-size=\"0.238\" text-anchor=\"middle\" dominant-baseline=\"middle\" class=\"area\">۶.۶ م²</text></g><g class=\"structure\" pointer-events=\"none\"><line x1=\"3.800\" y1=\"0.000\" x2=\"4.495\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"5.305\" y1=\"0.000\" x2=\"6.000\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"3.800\" y1=\"3.800\" x2=\"4.450\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"5.350\" y1=\"3.800\" x2=\"6.000\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"0.000\" x2=\"6.000\" y2=\"0.500\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.400\" x2=\"6.000\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"3.300\" x2=\"6.000\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"3.800\" y1=\"0.000\" x2=\"3.800\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"3.800\" y1=\"3.800\" x2=\"4.450\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"5.350\" y1=\"3.800\" x2=\"8.200\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"0.000\" y1=\"8.400\" x2=\"0.400\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"1.600\" y1=\"8.400\" x2=\"2.000\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.400\" y1=\"8.400\" x2=\"8.200\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"2.000\" y1=\"8.400\" x2=\"3.750\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"4.650\" y1=\"8.400\" x2=\"6.400\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.200\" y1=\"3.800\" x2=\"8.200\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"0.000\" y1=\"3.800\" x2=\"0.000\" y2=\"5.500\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"0.000\" y1=\"6.700\" x2=\"0.000\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"0.000\" y1=\"0.000\" x2=\"1.300\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"2.500\" y1=\"0.000\" x2=\"3.800\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"3.800\" y1=\"0.000\" x2=\"3.800\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"0.000\" y1=\"0.000\" x2=\"0.000\" y2=\"3.800\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.000\" y1=\"0.000\" x2=\"7.600\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.000\" y1=\"1.900\" x2=\"7.600\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"7.600\" y1=\"0.000\" x2=\"7.600\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"0.000\" x2=\"6.000\" y2=\"0.500\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.400\" x2=\"6.000\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.900\" x2=\"8.050\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.950\" y1=\"1.900\" x2=\"9.400\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"3.800\" x2=\"8.350\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.250\" y1=\"3.800\" x2=\"9.400\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"1.900\" x2=\"9.400\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"3.300\" x2=\"9.400\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"1.900\" x2=\"6.000\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"3.300\" x2=\"6.000\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"7.600\" y1=\"0.000\" x2=\"9.400\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"7.600\" y1=\"1.900\" x2=\"8.050\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.950\" y1=\"1.900\" x2=\"9.400\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"0.000\" x2=\"9.400\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"7.600\" y1=\"0.000\" x2=\"7.600\" y2=\"1.900\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.200\" y1=\"3.800\" x2=\"8.350\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.250\" y1=\"3.800\" x2=\"12.600\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"8.200\" y1=\"8.400\" x2=\"9.800\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"11.000\" y1=\"8.400\" x2=\"12.600\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"12.600\" y1=\"3.800\" x2=\"12.600\" y2=\"5.500\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"12.600\" y1=\"6.700\" x2=\"12.600\" y2=\"8.400\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"8.200\" y1=\"3.800\" x2=\"8.200\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"0.000\" x2=\"10.400\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"11.600\" y1=\"0.000\" x2=\"12.600\" y2=\"0.000\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"9.400\" y1=\"3.800\" x2=\"12.600\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"12.600\" y1=\"0.000\" x2=\"12.600\" y2=\"3.800\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"9.400\" y1=\"0.000\" x2=\"9.400\" y2=\"2.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"9.400\" y1=\"3.300\" x2=\"9.400\" y2=\"3.800\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"2.000\" y1=\"8.400\" x2=\"3.750\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"4.650\" y1=\"8.400\" x2=\"6.400\" y2=\"8.400\" class=\"wall inner\" stroke-width=\"0.100\"/><line x1=\"2.000\" y1=\"9.900\" x2=\"6.400\" y2=\"9.900\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"6.400\" y1=\"8.400\" x2=\"6.400\" y2=\"9.900\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"2.000\" y1=\"8.400\" x2=\"2.000\" y2=\"9.900\" class=\"wall outer\" stroke-width=\"0.220\"/><line x1=\"4.450\" y1=\"3.680\" x2=\"4.450\" y2=\"3.920\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"5.350\" y1=\"3.680\" x2=\"5.350\" y2=\"3.920\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"6.000\" y1=\"0.500\" x2=\"6.900\" y2=\"0.500\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 6.900 0.500 A 0.900 0.900 0 0 1 6.000 1.400\" class=\"swing\"/><line x1=\"5.880\" y1=\"2.400\" x2=\"6.120\" y2=\"2.400\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"5.880\" y1=\"3.300\" x2=\"6.120\" y2=\"3.300\" class=\"jamb\" stroke-width=\"0.100\"/><line x1=\"8.050\" y1=\"1.900\" x2=\"8.950\" y2=\"1.900\" class=\"pocket\" stroke-width=\"0.100\"/><line x1=\"8.350\" y1=\"3.800\" x2=\"8.350\" y2=\"4.700\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 8.350 4.700 A 0.900 0.900 0 0 0 9.250 3.800\" class=\"swing\"/><line x1=\"9.400\" y1=\"2.400\" x2=\"10.300\" y2=\"2.400\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 10.300 2.400 A 0.900 0.900 0 0 1 9.400 3.300\" class=\"swing\"/><line x1=\"3.750\" y1=\"8.540\" x2=\"4.650\" y2=\"8.540\" class=\"leaf\" stroke-width=\"0.100\"/><line x1=\"4.495\" y1=\"0.000\" x2=\"4.495\" y2=\"0.810\" class=\"leaf\" stroke-width=\"0.100\"/><path d=\"M 4.495 0.810 A 0.810 0.810 0 0 0 5.305 0.000\" class=\"swing\"/><rect x=\"-0.150\" y=\"5.500\" width=\"0.300\" height=\"1.200\" class=\"window\"/><line x1=\"0.000\" y1=\"5.500\" x2=\"0.000\" y2=\"6.700\" class=\"pane\"/><rect x=\"0.400\" y=\"8.250\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"0.400\" y1=\"8.400\" x2=\"1.600\" y2=\"8.400\" class=\"pane\"/><rect x=\"1.300\" y=\"-0.150\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"1.300\" y1=\"0.000\" x2=\"2.500\" y2=\"0.000\" class=\"pane\"/><rect x=\"9.800\" y=\"8.250\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"9.800\" y1=\"8.400\" x2=\"11.000\" y2=\"8.400\" class=\"pane\"/><rect x=\"12.450\" y=\"5.500\" width=\"0.300\" height=\"1.200\" class=\"window\"/><line x1=\"12.600\" y1=\"5.500\" x2=\"12.600\" y2=\"6.700\" class=\"pane\"/><rect x=\"10.400\" y=\"-0.150\" width=\"1.200\" height=\"0.300\" class=\"window\"/><line x1=\"10.400\" y1=\"0.000\" x2=\"11.600\" y2=\"0.000\" class=\"pane\"/></g><path d=\"M 12.840 -0.670 l 0.2 0.7 l -0.2 -0.18 l -0.2 0.18 z\" class=\"north\"/></svg>"
+  },
+  "scenes": [
+    {
+      "id": "p1",
+      "room_id": "s01",
+      "label": null,
+      "image": "a11b307c6da2009c2372",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 180.0,
+      "x": 4.9,
+      "y": 2.2,
+      "start_yaw": -30.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p2",
+      "room_id": "s02",
+      "label": null,
+      "image": "d98cd2585d9635c2f181",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 250.0,
+      "x": 3.9,
+      "y": 5.7,
+      "start_yaw": 40.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p3",
+      "room_id": "s02",
+      "label": null,
+      "image": "fbea7087f235b29a7581",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 55.0,
+      "x": 5.5,
+      "y": 7.3,
+      "start_yaw": -55.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p4",
+      "room_id": "s03",
+      "label": null,
+      "image": "0c1258885b0f877aacaa",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 200.0,
+      "x": 2.0,
+      "y": 1.6,
+      "start_yaw": -2.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": [
+        {
+          "id": "i1",
+          "yaw": 67.0,
+          "pitch": 6.0,
+          "title": "اجاق و هود توکار",
+          "text": "نمونه‌ی یک نکته. مشاور می‌تواند روی هر چیزی در عکس چنین توضیحی بگذارد."
+        }
+      ]
+    },
+    {
+      "id": "p5",
+      "room_id": "s05",
+      "label": null,
+      "image": "5f0bcdae703898a3c6ad",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 90.0,
+      "x": 7.5,
+      "y": 2.85,
+      "start_yaw": 0.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p6",
+      "room_id": "s07",
+      "label": null,
+      "image": "37a113ac08e503cbd487",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 235.0,
+      "x": 11.0,
+      "y": 5.6,
+      "start_yaw": 25.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p7",
+      "room_id": "s08",
+      "label": null,
+      "image": "ec9d754ff796f7c796bc",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 30.0,
+      "x": 10.8,
+      "y": 2.3,
+      "start_yaw": 38.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p8",
+      "room_id": "s06",
+      "label": null,
+      "image": "8e45e70767498deeb7f6",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 75.0,
+      "x": 8.6,
+      "y": 1.02,
+      "start_yaw": 72.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    },
+    {
+      "id": "p9",
+      "room_id": "s09",
+      "label": null,
+      "image": "0baf5c32bda836d2e05f",
+      "sizes": [
+        1024,
+        4096
+      ],
+      "hfov": 360.0,
+      "pitch_min": -90.0,
+      "pitch_max": 90.0,
+      "sweep": false,
+      "heading": 180.0,
+      "x": 4.6,
+      "y": 9.1,
+      "start_yaw": 62.0,
+      "start_pitch": -6.0,
+      "links": [],
+      "hidden_links": [],
+      "info": []
+    }
+  ],
+  "start": "p1",
+  "published": true
+}

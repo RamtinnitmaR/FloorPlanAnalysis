@@ -66,6 +66,23 @@ def test_the_canvas_needs_nothing_but_pydantic() -> None:
     assert "pydantic" in loaded
 
 
+def test_showing_a_tour_needs_nothing_but_pydantic() -> None:
+    """A host serves a finished tour the same way it serves the canvas.
+
+    Only accepting photographs needs Pillow, and only `tour/web` needs FastAPI.
+    """
+    loaded = _imports((
+        "floorplan_analysis.tour.view",
+        "floorplan_analysis.tour.plan",
+        "floorplan_analysis.tour.store",
+        "floorplan_analysis.tour.geometry",
+        "floorplan_analysis.tour.checklist",
+    ))
+    assert not loaded & set(FORBIDDEN), (
+        "a tour page pulled in " + ", ".join(sorted(loaded & set(FORBIDDEN)))
+    )
+
+
 def test_analysing_an_image_still_pays_for_what_it_uses() -> None:
     """The other side of the line, so the deferral above cannot go too far.
 

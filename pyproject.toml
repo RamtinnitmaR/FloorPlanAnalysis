@@ -58,7 +58,11 @@ fpa = "floorplan_analysis.cli:main"
 include = ["floorplan_analysis*"]
 
 [tool.setuptools.package-data]
-floorplan_analysis = ["survey/web/templates/*.html"]
+floorplan_analysis = [
+    "survey/web/templates/*.html",
+    "tour/web/templates/*.html",
+    "tour/web/static/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% block title %}ویرایش تور · {{ tour.title }}{% endblock %}
+{% block head %}
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="{{ static }}/viewer.css?v={{ version }}">
+<link rel="stylesheet" href="{{ static }}/editor.css?v={{ version }}">
+{% endblock %}
+{% block content %}
+
+{% macro here(view=true) -%}
+  <input type="hidden" name="scene" value="{{ scene.id }}">
+  {%- if view %}<input type="hidden" name="yaw"><input type="hidden" name="pitch">{% endif %}
+{%- endmacro %}
+
+<header class="bar">
+  <div>
+    <h1>{{ tour.title }}</h1>
+    <p class="steps">{% if tour.published %}منتشر شده{% else %}پیش‌نویس؛ خریدار هنوز نمی‌بیند{% endif %}
+      · {{ tour.scenes|length|fa }} عکس</p>
+  </div>
+  <form method="post" action="{{ base }}/publish">
+    <input type="hidden" name="scene" value="{{ scene.id if scene else '' }}">
+    {% if tour.published %}
+      <button type="submit" class="ghost">از دسترس خارج کن</button>
+    {% else %}
+      <input type="hidden" name="on" value="1">
+      <button type="submit" {% if not tour.scenes %}disabled{% endif %}>انتشار تور</button>
+    {% endif %}
+  </form>
+</header>
+
+{% if problem %}<div class="notice warning" role="alert">{{ problem }}</div>{% endif %}
+<div class="notice warning" role="alert" id="problem" hidden></div>
+
+<div class="desk{% if not scene %} empty{% endif %}">
+{% if scene %}
+  <div class="look"><div id="tour"></div></div>
+
+  <section class="card now" aria-label="این عکس">
+    <h2>{{ names[scene.id] }}</h2>
+
+    {% if landmarks %}
+    <form method="post" action="{{ base }}/align" data-view class="step {% if scene.heading is none %}todo{% endif %}">
+      {{ here() }}
+      {% if scene.heading is none %}
+        <p class="qtext">این عکس رو به کدام طرف است؟</p>
+        <p class="hint">عکس را بچرخانید تا علامت + روی یکی از این‌ها بیفتد، بعد اسمش را
+        بزنید. فلش همه‌ی اتاق‌های دیگر خودش ساخته می‌شود.</p>
+      {% else %}
+        <p class="qtext">جهت عکس مشخص است</p>
+        <p class="hint">اگر فلش‌ها کج‌اند، + را روی یکی از این‌ها بگذارید و دوباره بزنید.</p>
+      {% endif %}
+      <div class="chips">
+        {% for mark in landmarks %}
+          <button type="submit" name="landmark" value="{{ mark.id }}" class="chip">{{ mark.label }}</button>
+        {% endfor %}
+      </div>
+    </form>
+    {% endif %}
+
+    <form method="post" action="{{ base }}/start-view" data-view class="step">
+      {{ here() }}
+      <p class="qtext">نمای شروع</p>
+      <p class="hint">خریدار با همین نما وارد این عکس می‌شود. تصویر کوچکش هم از همین نما گرفته می‌شود.</p>
+      <div class="chips">
+        <button type="submit" class="chip">همین نما خوب است</button>
+        {% if tour.start_scene() is not sameas scene %}
+          <button type="submit" name="first" value="1" class="chip">تور از همین‌جا شروع شود</button>
+        {% endif %}
+      </div>
+    </form>
+
+    <div class="step">
+      <p class="qtext">فلش‌ها</p>
+      {% for arrow in arrows %}
+        <form method="post" action="{{ base }}/unlink" data-view class="line">
+          {{ here() }}<input type="hidden" name="to" value="{{ arrow.to }}">
+          <span>{{ names[arrow.to] }} <small>{{ "دستی" if arrow.source == "hand" else "از روی نقشه" }}</small></span>
+          {% if arrow.source == "hand" and scene.heading is not none %}
+            <button type="submit" name="restore" value="1" class="text">برگرد به نقشه</button>
+          {% endif %}
+          <button type="submit" class="text stop">بردار</button>
+        </form>
+      {% else %}
+        <p class="hint">این عکس هنوز فلشی ندارد.</p>
+      {% endfor %}
+      {% for to in hidden %}
+        <form method="post" action="{{ base }}/unlink" data-view class="line off">
+          {{ here() }}<input type="hidden" name="to" value="{{ to }}">
+          <span>{{ names[to] }} <small>برداشته شده</small></span>
+          <button type="submit" name="restore" value="1" class="text">برگردان</button>
+        </form>
+      {% endfor %}
+      {% if tour.scenes|length > 1 %}
+      <form method="post" action="{{ base }}/link" data-view class="row">
+        {{ here() }}
+        <select name="to" aria-label="فلش به کجا برود">
+          {% for s in linkable %}<option value="{{ s.id }}">{{ names[s.id] }}</option>{% endfor %}
+          {% for a in arrows %}<option value="{{ a.to }}">{{ names[a.to] }} (جابه‌جا کن)</option>{% endfor %}
+        </select>
+        <button type="submit">بگذار روی +</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <details class="step">
+      <summary>توضیح روی عکس{% if scene.info %} ({{ scene.info|length|fa }}){% endif %}</summary>
+      {% for item in scene.info %}
+        <form method="post" action="{{ base }}/info" data-view class="line">
+          {{ here() }}<input type="hidden" name="remove" value="{{ item.id }}">
+          <span>{{ item.title }}</span><button type="submit" class="text stop">بردار</button>
+        </form>
+      {% endfor %}
+      <form method="post" action="{{ base }}/info" data-view>
+        {{ here() }}
+        <input type="text" name="title" maxlength="80" required placeholder="مثلاً کابینت‌ها تازه تعویض شده" aria-label="عنوان توضیح">
+        <input type="text" name="text" maxlength="400" placeholder="جزئیات (اختیاری)" aria-label="جزئیات">
+        <button type="submit" class="ghost">بگذار روی +</button>
+      </form>
+    </details>
+
+    <details class="step" {% if tour.plan and not scene.room_id %}open{% endif %}>
+      <summary>اتاق، ترتیب و حذف</summary>
+      <form method="post" action="{{ base }}/room" class="row">
+        {{ here(false) }}
+        {% if tour.plan %}
+        <select name="room_id" aria-label="این عکس کدام اتاق است">
+          <option value="">— روی نقشه نیست —</option>
+          {% for room in tour.plan.rooms %}
+            <option value="{{ room.id }}" {% if room.id == scene.room_id %}selected{% endif %}>{{ room.name }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <input type="text" name="label" value="{{ scene.label or '' }}" placeholder="نام این نقطه" aria-label="نام این نقطه">
+        {% endif %}
+        <button type="submit">ثبت</button>
+      </form>
+      {% if scene.sweep %}
+      <form method="post" action="{{ base }}/sweep">
+        {{ here(false) }}
+        <label class="qtext" for="hfov">موقع عکس گرفتن با گوشی چند درجه چرخیدید؟</label>
+        <p class="hint">از روی ابعاد عکس {{ scene.hfov|round|int|fa }} درجه حدس زده‌ایم. یک دور کامل ۳۶۰ است.</p>
+        <div class="row">
+          <input type="number" id="hfov" name="hfov" min="60" max="360" value="{{ scene.hfov|round|int }}">
+          <button type="submit">اصلاح</button>
+        </div>
+      </form>
+      {% endif %}
+      {% if tour.scenes|length > 1 %}
+      <form method="post" action="{{ base }}/order" class="chips">
+        {{ here(false) }}
+        <button type="submit" name="step" value="-1" class="chip">زودتر نشان بده</button>
+        <button type="submit" name="step" value="1" class="chip">دیرتر نشان بده</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ base }}/remove" data-ask="این عکس برای همیشه حذف شود؟">
+        {{ here(false) }}
+        <button type="submit" class="ghost stop">حذف این عکس</button>
+      </form>
+    </details>
+  </section>
+{% endif %}
+
+  <section class="card shots" aria-label="عکس‌ها">
+    <h2>عکس‌ها</h2>
+    {% macro upload(room_id, text) %}
+      <form method="post" action="{{ base }}/photos" enctype="multipart/form-data" class="upload">
+        <input type="hidden" name="room_id" value="{{ room_id }}">
+        <label class="chip">{{ text }}
+          <input type="file" name="files" accept="image/jpeg,image/png,image/webp" multiple required>
+        </label>
+        <noscript><button type="submit">بفرست</button></noscript>
+      </form>
+    {% endmacro %}
+    {% macro thumbs(scenes) %}
+      {% for s in scenes %}
+        <a href="{{ base }}?scene={{ s.id }}" {% if scene and s.id == scene.id %}aria-current="true"{% endif %}>
+          <img src="{{ base }}/img/{{ s.image }}-thumb.jpg?{{ s.start_yaw }}" alt="{{ names[s.id] }}" width="96" height="60"></a>
+      {% endfor %}
+    {% endmacro %}
+
+    {% if tour.plan %}
+      {% for room in tour.plan.rooms %}
+        <div class="roomline">
+          <span>{{ room.name }}</span>
+          <div class="thumbs">{{ thumbs(tour.scenes|selectattr("room_id", "equalto", room.id)|list) }}</div>
+          {{ upload(room.id, "افزودن عکس") }}
+        </div>
+      {% endfor %}
+      {% set loose = tour.scenes|rejectattr("room_id")|list %}
+      {% if loose %}
+        <div class="roomline"><span>بدون اتاق</span><div class="thumbs">{{ thumbs(loose) }}</div></div>
+      {% endif %}
+    {% else %}
+      <div class="roomline"><div class="thumbs">{{ thumbs(tour.scenes) }}</div>{{ upload("", "افزودن عکس") }}</div>
+    {% endif %}
+
+    <details>
+      <summary>چطور عکس ۳۶۰ درجه بگیرم؟</summary>
+      <ul class="hint">
+        <li><b>دوربین ۳۶۰</b> (اینستا۳۶۰، ریکو تتا): بهترین نتیجه. فایل JPEG خروجی خودش را بفرستید.</li>
+        <li><b>گوشی</b>: حالت «پانوراما» را باز کنید، گوشی را عمودی بگیرید و یک دور کامل بچرخید. سقف و کف دیده نمی‌شود ولی اتاق کامل پیداست.</li>
+        <li>وسط اتاق بایستید، دوربین هم‌قد چشم، درها باز و چراغ‌ها روشن.</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="card" aria-label="چه چیزی مانده">
+    <h2>چه چیزی مانده</h2>
+    {% for gap in gaps %}
+      <div class="gap {{ gap.severity }}"><span aria-hidden="true">{{ gap.marker }}</span>
+        {% if gap.space_id %}<a href="{{ base }}?scene={{ gap.space_id }}">{{ gap.text }}</a>{% else %}<span>{{ gap.text }}</span>{% endif %}
+      </div>
+    {% else %}<p>چیزی نمانده؛ تور آماده است.</p>{% endfor %}
+  </section>
+
+  <section class="card" aria-label="فرستادن برای خریدار">
+    <h2>فرستادن برای خریدار</h2>
+    {% if tour.published %}
+      <label class="qtext" for="link">لینک تور</label>
+      <div class="row"><input type="text" id="link" dir="ltr" readonly value="{{ view_url }}"><button type="button" data-copy="link">کپی</button></div>
+      <p><a href="{{ view_url }}" target="_blank" rel="noreferrer">تور را مثل خریدار ببینید</a></p>
+      <label class="qtext" for="embed">برای گذاشتن داخل سایت یا اپلیکیشن</label>
+      <div class="row"><input type="text" id="embed" dir="ltr" readonly value='&lt;iframe src="{{ view_url }}" allow="fullscreen; gyroscope; accelerometer; clipboard-write" style="width:100%;height:600px;border:0"&gt;&lt;/iframe&gt;'><button type="button" data-copy="embed">کپی</button></div>
+    {% else %}
+      <p class="hint">بعد از انتشار، لینک و کد جاسازی همین‌جا می‌آید. لینکِ همین صفحه را به خریدار ندهید؛ هر کس آن را داشته باشد می‌تواند تور را عوض کند.</p>
+    {% endif %}
+    {% if tour.scenes %}<p><a href="{{ base }}/export.html">دانلود کل تور در یک فایل HTML</a></p>{% endif %}
+    <details>
+      <summary>عنوان{% if can_refresh %} و نقشه{% endif %}</summary>
+      <form method="post" action="{{ base }}/settings" class="row">
+        <input type="hidden" name="scene" value="{{ scene.id if scene else '' }}">
+        <input type="text" name="title" value="{{ tour.title }}" maxlength="120" aria-label="عنوان تور"><button type="submit">ثبت</button>
+      </form>
+      {% if can_refresh %}
+      <form method="post" action="{{ base }}/plan">
+        <p class="hint">نقشه‌ی تور از برداشت پلان عکس گرفته شده و با تغییر برداشت عوض نمی‌شود.</p>
+        <button type="submit" class="ghost">نقشه را از برداشت دوباره بگیر</button>
+      </form>
+      {% endif %}
+    </details>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="application/json" id="data">{{ data|safe }}</script>
+<script src="{{ static }}/viewer.js?v={{ version }}"></script>
+<script src="{{ static }}/editor.js?v={{ version }}"></script>
+{% endblock %}

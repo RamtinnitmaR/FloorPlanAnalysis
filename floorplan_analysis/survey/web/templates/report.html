@@ -33,4 +33,14 @@
   <img class="plan" src="{{ base }}/plan.png" alt="نقشه">
   <p><a href="{{ base }}/draft.json">دانلود فایل برداشت (JSON)</a></p>
 </div>
+
+{# Undefined, and so absent, wherever a host renders this page without tours. #}
+{% if can_tour %}
+<h2>تور مجازی</h2>
+<div class="card">
+  <p>از هر اتاق یک عکس ۳۶۰ درجه بگذارید تا خریدار بدون بازدید حضوری در خانه بگردد.
+  راه اتاق‌ها به هم از روی همین نقشه ساخته می‌شود.</p>
+  <form method="post" action="{{ base }}/tour"><button type="submit">ساخت یا ادامه‌ی تور</button></form>
+</div>
+{% endif %}
 {% endblock %}

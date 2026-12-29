@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
@@ -33,13 +34,29 @@ from .store import DraftStore
 TEMPLATES = Path(__file__).parent / "templates"
 
 
-def create_app(root: Path | str = ".fpa-surveys") -> FastAPI:
+def create_app(
+    root: Path | str = ".fpa-surveys", tours: Path | str | None = None
+) -> FastAPI:
+    """The canvas. Given somewhere to keep `tours`, it also makes those."""
     app = FastAPI(title="برداشت پلان", docs_url=None, redoc_url=None)
     templates = Jinja2Templates(directory=str(TEMPLATES))
     # Templates hand this counts and bounds as well as strings; `to_fa_digits`
     # is a string function and stays one, so the coercion lives here.
     templates.env.filters["fa"] = lambda value: fa.to_fa_digits(str(value))
     store = DraftStore(Path(root))
+    tour_store = None
+    if tours is not None:
+        # Imported here because this is the only line in the survey that knows
+        # tours exist. The dependency otherwise runs the other way.
+        from ...tour.store import TourStore
+        from ...tour.web.app import create_router
+
+        tour_store = TourStore(tours)
+        app.include_router(create_router(
+            tour_store, store,
+            token=os.environ.get("FPA_TOUR_TOKEN") or None,
+            public_url=os.environ.get("FPA_TOUR_URL") or None,
+        ))
 
     def page(request: Request, name: str, **context) -> HTMLResponse:
         return templates.TemplateResponse(
@@ -283,7 +300,22 @@ def create_app(root: Path | str = ".fpa-surveys") -> FastAPI:
             base=f"/p/{draft_id}", draft=draft,
             report=score_draft(draft),
             gaps=checklist_mod.check(draft),
+            can_tour=tour_store is not None and bool(draft.spaces),
         )
+
+    @app.post("/p/{draft_id}/tour")
+    def tour(draft_id: str):
+        """The tour of this property: the one it has, or a new one."""
+        draft = store.load(draft_id)
+        if draft is None or tour_store is None or not draft.spaces:
+            return RedirectResponse(f"/p/{draft_id}" if draft else "/", status_code=303)
+
+        from ...tour.plan import snapshot
+
+        found = next((t for t in tour_store.all() if t.draft_id == draft_id), None)
+        if found is None:
+            found = tour_store.create(draft_id=draft_id, plan=snapshot(draft))
+        return RedirectResponse(f"/e/{found.edit_id}", status_code=303)
 
     @app.get("/p/{draft_id}/plan.png")
     def plan_png(draft_id: str):

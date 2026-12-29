@@ -43,6 +43,29 @@ paste generated reports from them into anything published without attribution.
 Free-tier Gemini may retain content for product improvement, which is fine for
 these and is not fine for client drawings — see the note in the top-level README.
 
+## The sample tour
+
+`tours/` is a virtual tour rather than a plan: `fpa tour serve --store
+samples/tours` opens it, at `/v/Rrm0WUD3ZsebsOS6` for a buyer and
+`/e/nemoone-tour-edit` for the agent. The edit id is fixed so the address never
+changes, which also makes it public; every other tour gets a random one.
+
+**The flat does not exist.** Its plan is written by hand in
+`tours/demo_flat.py` and its nine photographs are rendered from that plan by
+`tours/render_demo.py`, with every texture generated in code. There is no
+third-party material in it and nobody's home, so it can be published anywhere.
+Because the camera positions are known exactly, it is also the honest test of
+the arrows: each one has to land on the doorway you can see.
+
+Rebuilding the photographs needs Blender's Python module and about five minutes
+a room on four cores:
+
+```sh
+pip install bpy
+python samples/tours/render_demo.py renders --width 4096 --samples 12
+python samples/tours/demo_flat.py renders
+```
+
 ## Adding a Persian sample
 
 ### What makes one worth adding

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -472,8 +473,72 @@ def cmd_survey_serve(args: argparse.Namespace) -> int:
         file=sys.stderr,
     )
     uvicorn.run(
-        create_app(args.store), host=args.host, port=args.port, log_level="warning"
+        create_app(args.store, tours=args.tours),
+        host=args.host, port=args.port, log_level="warning",
     )
+    return 0
+
+
+def cmd_tour_serve(args: argparse.Namespace) -> int:
+    """Tours alone, without the survey: the part that faces buyers."""
+    try:
+        import uvicorn
+    except ImportError:
+        print("لایه‌ی وب نصب نیست.\n  pip install -e \".[web]\"", file=sys.stderr)
+        return 4
+
+    from .tour.store import TourStore, view_id_of
+    from .tour.web.app import create_app
+
+    here = args.public_url or f"http://{args.host}:{args.port}"
+    print(f"روی {here} بالا آمد. تورها در {args.store} ذخیره می‌شوند.", file=sys.stderr)
+    for tour in TourStore(args.store).all():
+        if tour.published:
+            print(f"  · {tour.title}: {here}/v/{view_id_of(tour.edit_id)}", file=sys.stderr)
+    if not os.environ.get("FPA_TOUR_TOKEN"):
+        print(
+            "هشدار: FPA_TOUR_TOKEN تنظیم نشده و هر کسی که به این آدرس برسد می‌تواند تور "
+            "بسازد. پیش از گذاشتن روی اینترنت تنظیمش کنید.",
+            file=sys.stderr,
+        )
+    uvicorn.run(
+        create_app(args.store, args.drafts, public_url=args.public_url),
+        host=args.host, port=args.port, log_level="warning",
+        # TLS ends at the proxy, and the links handed out have to say https.
+        proxy_headers=True,
+    )
+    return 0
+
+
+def cmd_tour_list(args: argparse.Namespace) -> int:
+    """Every tour with its edit link, for when somebody has lost theirs."""
+    from .tour.store import TourStore, view_id_of
+
+    tours = TourStore(args.store).all()
+    for tour in tours:
+        state = "منتشر شده" if tour.published else "پیش‌نویس"
+        print(f"{tour.title} · {fa.num(len(tour.scenes))} عکس · {state}")
+        print(f"  خریدار   /v/{view_id_of(tour.edit_id)}")
+        print(f"  ویرایش   /e/{tour.edit_id}")
+    if not tours:
+        print("توری در این پوشه نیست.")
+    return 0
+
+
+def cmd_tour_export(args: argparse.Namespace) -> int:
+    """One tour as one HTML file that needs no server."""
+    from .tour import view
+    from .tour.store import TourStore
+
+    store = TourStore(args.store)
+    # Either id will do: both links are things people actually have to hand.
+    tour = store.by_edit_id(args.id) or store.by_view_id(args.id)
+    if tour is None or not tour.scenes:
+        print("توری با این شناسه نیست، یا هنوز عکسی ندارد.", file=sys.stderr)
+        return 2
+    Path(args.out).write_text(view.export(tour, store), encoding="utf-8")
+    size = Path(args.out).stat().st_size / 1e6
+    print(f"در {args.out} نوشته شد ({fa.num(size)} مگابایت)", file=sys.stderr)
     return 0
 
 
@@ -707,6 +772,9 @@ def build_parser() -> argparse.ArgumentParser:
     survey_serve_p.add_argument(
         "--store", default=".fpa-surveys", help="محل ذخیره‌ی برداشت‌ها"
     )
+    survey_serve_p.add_argument(
+        "--tours", default=".fpa-tours", help="محل ذخیره‌ی تورهای مجازی"
+    )
     survey_serve_p.set_defaults(func=cmd_survey_serve)
 
     survey_render_p = survey_sub.add_parser(
@@ -735,6 +803,38 @@ def build_parser() -> argparse.ArgumentParser:
     survey_score_p.add_argument("--out", help="نوشتن در فایل به‌جای خروجی استاندارد")
     add_provider_flag(survey_score_p)
     survey_score_p.set_defaults(func=cmd_survey_score)
+
+    tour_p = sub.add_parser("tour", help="تور مجازی ۳۶۰ درجه")
+    tour_sub = tour_p.add_subparsers(dest="tour_command", required=True)
+
+    def add_tour_store(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--store", default=".fpa-tours", help="محل ذخیره‌ی تورها")
+
+    tour_serve_p = tour_sub.add_parser(
+        "serve", help="صفحه‌ی خریدار و ویرایشگر مشاور (نیازمند اکسترای web)"
+    )
+    tour_serve_p.add_argument("--host", default="0.0.0.0")
+    tour_serve_p.add_argument("--port", type=int, default=8001)
+    add_tour_store(tour_serve_p)
+    tour_serve_p.add_argument(
+        "--drafts", default=None,
+        help="محل برداشت‌ها، تا بشود نقشه‌ی تور را از برداشت تازه کرد",
+    )
+    tour_serve_p.add_argument(
+        "--public-url", default=os.environ.get("FPA_TOUR_URL"),
+        help="آدرسی که خریدار می‌بیند، مثل https://tour.example.ir",
+    )
+    tour_serve_p.set_defaults(func=cmd_tour_serve)
+
+    tour_list_p = tour_sub.add_parser("list", help="فهرست تورها با لینک ویرایش")
+    add_tour_store(tour_list_p)
+    tour_list_p.set_defaults(func=cmd_tour_list)
+
+    tour_export_p = tour_sub.add_parser("export", help="کل یک تور در یک فایل HTML")
+    tour_export_p.add_argument("id", help="شناسه‌ی داخل لینک ویرایش یا لینک خریدار")
+    tour_export_p.add_argument("--out", default="tour.html")
+    add_tour_store(tour_export_p)
+    tour_export_p.set_defaults(func=cmd_tour_export)
 
     providers_p = sub.add_parser(
         "providers", help="نمایش زنجیره‌ی سرویس‌دهنده‌ها، کلیدها و مدل‌های حل‌شده"

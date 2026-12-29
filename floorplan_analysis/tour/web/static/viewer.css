@@ -1,0 +1,171 @@
+/* The viewer. Every rule sits under .ft so that a page which mounts it directly
+   keeps its own look. White surfaces with a shadow rather than frosted glass:
+   blurring what is behind a moving photograph stalls a phone. */
+.ft {
+  --ft-accent: #1f5fa8;
+  --ft-ink: #16181d;
+  --ft-font: Vazirmatn, "IRANSansX", "IRANSans", system-ui, "Segoe UI", Tahoma, sans-serif;
+  position: relative; overflow: hidden; background: #17191e; color: #fff;
+  font: 16px/1.6 var(--ft-font); -webkit-tap-highlight-color: transparent;
+}
+.ft *, .ft *::before { box-sizing: border-box; }
+.ft [hidden] { display: none !important; }
+.ft button { font: inherit; color: inherit; border: 0; padding: 0; margin: 0; width: auto; background: none; cursor: pointer; }
+.ft p { margin: 0; }
+.ft :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 6px var(--ft-accent); }
+
+.ft-stage, .ft-canvas, .ft-marks { position: absolute; inset: 0; }
+.ft-stage { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.ft-dragging .ft-stage { cursor: grabbing; }
+.ft-canvas { width: 100%; height: 100%; display: block; }
+.ft-canvas:focus-visible { outline-offset: -3px; box-shadow: none; }
+.ft-marks { pointer-events: none; overflow: hidden; direction: ltr; transition: opacity .2s; }
+.ft-marks > * { position: absolute; left: 0; top: 0; pointer-events: auto; direction: rtl; }
+.ft-marks.ft-away { opacity: 0; transition: none; }
+.ft-marks.ft-away > * { pointer-events: none; }
+
+/* An arrow: a disc lying on the floor of the next doorway, and its name. Both
+   hang off a zero-sized point, so the disc's centre is the direction itself. */
+.ft .ft-link { width: 0; height: 0; }
+.ft-ring {
+  position: absolute; left: -44px; top: -44px; width: 88px; height: 88px;
+  display: grid; place-items: center;
+}
+.ft-ring::before {
+  content: ""; width: 60px; height: 60px; border-radius: 50%;
+  border: 6px solid #fff; background: rgba(255, 255, 255, .28);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .28), inset 0 0 0 2px rgba(0, 0, 0, .18);
+  transform: scaleY(var(--flat, .5)); transition: transform .18s, background .18s;
+}
+.ft-link:hover .ft-ring::before, .ft-link:focus-visible .ft-ring::before {
+  background: var(--ft-accent); transform: scale(1.14, calc(var(--flat, .5) * 1.14));
+}
+.ft .ft-link:focus-visible { outline: 0; box-shadow: none; }
+.ft-link:focus-visible .ft-name { outline: 3px solid var(--ft-accent); }
+.ft-name {
+  position: absolute; bottom: 26px; left: 0; transform: translateX(-50%); white-space: nowrap;
+  padding: 2px 12px; border-radius: 99px; background: #fff; color: var(--ft-ink);
+  font-size: 14px; font-weight: 600; box-shadow: 0 1px 6px rgba(0, 0, 0, .35);
+}
+.ft-editing .ft-ring::before { border-style: dashed; }
+.ft-editing .ft-hand .ft-ring::before { border-style: solid; }
+
+.ft-info { width: 0; height: 0; }
+.ft .ft-dot {
+  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--ft-accent); color: #fff; border: 3px solid #fff; box-shadow: 0 1px 8px rgba(0, 0, 0, .4);
+}
+.ft svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ft-dot svg { display: block; width: 24px; height: 24px; margin: auto; stroke-width: 2.8; }
+.ft-card {
+  position: absolute; bottom: 32px; left: 0; transform: translateX(-50%); width: 230px;
+  background: #fff; color: var(--ft-ink); border-radius: 12px; padding: 12px 14px;
+  font-size: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); cursor: auto;
+}
+.ft-card p { color: #4b5260; margin-top: 4px; }
+
+.ft-top {
+  position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; gap: 16px;
+  z-index: 1; align-items: flex-start; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 0; pointer-events: none;
+}
+.ft-top::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 120px; z-index: -1;
+  background: linear-gradient(rgba(10, 12, 16, .6), rgba(10, 12, 16, 0));
+}
+.ft-heading { min-width: 0; text-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+.ft-title { font-size: 14px; opacity: .9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-room { font-size: 22px; font-weight: 700; line-height: 1.4; }
+.ft-area { font-size: 14px; font-weight: 400; margin-inline-start: 10px; opacity: .9; }
+.ft-tools { display: flex; gap: 8px; pointer-events: auto; flex: none; }
+.ft .ft-tool, .ft .ft-plan-toggle {
+  width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--ft-ink);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .3); display: grid; place-items: center;
+}
+.ft-tool svg, .ft-plan-toggle svg { width: 22px; height: 22px; }
+.ft .ft-tool[aria-pressed=true] { background: var(--ft-accent); color: #fff; }
+
+.ft-rooms {
+  position: absolute; inset: auto 0 0; display: flex; gap: 8px; overflow-x: auto;
+  padding: 40px 16px calc(12px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none;
+  background: linear-gradient(rgba(10, 12, 16, 0), rgba(10, 12, 16, .7));
+}
+.ft-rooms::-webkit-scrollbar { display: none; }
+.ft .ft-thumb { flex: none; width: 104px; text-align: center; font-size: 13px; line-height: 1.5; }
+.ft-thumb img {
+  display: block; width: 104px; height: 64px; object-fit: cover; border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, .55); margin-bottom: 3px; background: #2a2d34;
+}
+.ft-thumb span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ft-thumb[aria-current] img { border-color: #fff; box-shadow: 0 0 0 3px var(--ft-accent); }
+.ft-thumb[aria-current] span { font-weight: 700; }
+
+/* The plan. Small, it says where you are; opened, it is a way to get about. */
+.ft-plan {
+  position: absolute; left: 16px; bottom: calc(136px + env(safe-area-inset-bottom, 0px));
+  width: 210px; background: #fff; color: var(--ft-ink); border-radius: 14px; padding: 6px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, .35);
+}
+.ft-sheet svg { display: block; width: 100%; height: auto; max-height: 34vh; }
+.ft .ft-plan-toggle { position: absolute; right: -14px; top: -18px; }
+.ft-plan-open .ft-plan { width: min(560px, calc(100% - 32px)); z-index: 3; }
+.ft-plan-open .ft-sheet svg { max-height: calc(100vh - 260px); }
+.ft-sheet .room rect { fill: #f6f5f2; stroke: none; }
+.ft-sheet .room text { fill: var(--ft-ink); stroke: none; font-family: var(--ft-font); }
+.ft-sheet .room text.area { fill: #6b7280; }
+.ft-sheet .room.ft-has { cursor: pointer; }
+.ft-sheet .room.ft-has:hover rect { fill: #e8eef6; }
+.ft-sheet .room.ft-here rect { fill: #dbe7f5; }
+.ft-sheet .wall { stroke: #2a2d34; stroke-linecap: butt; }
+.ft-sheet .jamb, .ft-sheet .leaf, .ft-sheet .pocket { stroke: #2a2d34; stroke-linecap: butt; }
+.ft-sheet .leaf { stroke-width: .05; }
+.ft-sheet .pocket { stroke-dasharray: .16 .12; }
+.ft-sheet .swing { stroke: #a3a8b3; stroke-width: .035; }
+.ft-sheet .window { fill: #fff; stroke: var(--ft-accent); stroke-width: .045; }
+.ft-sheet .pane { stroke: var(--ft-accent); stroke-width: .045; }
+.ft-sheet .north { fill: var(--ft-ink); stroke: none; }
+.ft-cone { fill: var(--ft-accent); fill-opacity: .32; stroke: none; pointer-events: none; }
+.ft-spot { fill: #fff; stroke: var(--ft-accent); stroke-width: .1; cursor: pointer; }
+.ft-spot.ft-here { fill: var(--ft-accent); stroke: #fff; }
+.ft:not(.ft-plan-open) .ft-sheet text { display: none; }
+.ft-editing .ft-plan { bottom: 16px; }
+.ft-editing .ft-spot.ft-here { cursor: move; touch-action: none; }
+
+.ft-hint, .ft-status {
+  position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  padding: 8px 18px; border-radius: 99px; background: rgba(16, 18, 23, .82); pointer-events: none;
+  font-size: 15px; text-align: center;
+}
+.ft-hint { top: 44%; animation: ft-sway 1.8s ease-in-out 2; }
+.ft-status { top: 88px; border-radius: 14px; user-select: text; pointer-events: auto; overflow-wrap: anywhere; z-index: 4; }
+@keyframes ft-sway { 50% { margin-left: 28px; } }
+
+.ft-cross {
+  position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; pointer-events: none;
+  background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+
+.ft-flat .ft-marks, .ft-flat .ft-canvas, .ft-flat .ft-hint { display: none; }
+.ft-strip { height: 100%; overflow-x: auto; touch-action: pan-x; }
+.ft-strip img { height: 100%; max-width: none; display: block; }
+.ft-flat .ft-stage { touch-action: pan-x; }
+
+@media (max-width: 640px) {
+  .ft-room { font-size: 19px; }
+  .ft-tools { flex-direction: column; }
+  .ft-plan { width: 132px; left: 12px; bottom: calc(120px + env(safe-area-inset-bottom, 0px)); }
+  .ft-rooms { padding-inline: 12px; }
+  .ft .ft-thumb, .ft-thumb img { width: 88px; }
+  .ft-thumb img { height: 54px; }
+}
+/* Held sideways, or a short iframe: the photograph needs the height more. */
+@media (max-height: 460px) {
+  .ft-rooms { display: none; }
+  .ft-plan { bottom: 14px; width: 150px; }
+  .ft-plan-open .ft-plan { width: min(420px, 60%); }
+  .ft-plan-open .ft-sheet svg { max-height: calc(100vh - 60px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ft-hint { animation: none; }
+  .ft-marks, .ft-ring::before { transition: none; }
+}
